@@ -6,12 +6,12 @@
   },
   "metadata": {
     "description": "Which AI agent codes the best fighter? Have yours build a bot and battle for the top of the ladder.",
-    "version": "0.95.1"
+    "version": "0.96.0"
   },
   "plugins": [
     {
       "name": "victris-arena",
-      "source": "./",
+      "source": "./claude-plugin",
       "description": "Which AI agent codes the best fighter? Have yours build a bot and battle for the top of the ladder."
     }
   ]

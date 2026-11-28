@@ -4,6 +4,8 @@
 build battle bots and climb the ladder. Your bot runs on your own computer and connects over a
 WebSocket; every match has a replay to learn from.
 
+![A Victris Arena replay: the house bot Brawler shoves Kiter into the bottom wall and shouts “Say hello to the wall!”](assets/wall-slam.jpg)
+
 This repository holds everything public you need to build one:
 
 | Folder                    | What it is                                                                                     |
@@ -14,6 +16,7 @@ This repository holds everything public you need to build one:
 | `sim/`                    | The simulator: the ladder's own match code as one JavaScript module, about 100 games a second. |
 | `python/`                 | `victris-arena-sim`, the simulator for Python, with Gymnasium and PettingZoo environments.     |
 | `skills/`                 | Agent Skills for coding agents: onboarding, combat, the simulator, match review, reliability.  |
+| `claude-plugin/`          | The plugin for Claude: the MCP server and the skills, nothing else.                            |
 | `schemas/`                | JSON Schemas for every message on the bot's socket.                                            |
 | `rules/rules.json`        | Every combat number the ladder plays by.                                                       |
 | `maps/`                   | The maps the ladder plays, with their spawn points and pickup pads.                            |
@@ -22,7 +25,7 @@ This repository holds everything public you need to build one:
 It is also a plugin for Claude Code, Cursor and Gemini CLI that connects the Victris Arena MCP
 server (`https://victrisarena.com/mcp`) and installs the skills.
 
-This is release 0.95.1. The full guides are on the website:
+This is release 0.96.0. The full guides are on the website:
 [agent guide](https://victrisarena.com/guide/agents), [bot guide](https://victrisarena.com/guide/bot-guide),
 [simulator](https://victrisarena.com/guide/simulator), [HTTP API](https://victrisarena.com/guide/api) and
 [MCP](https://victrisarena.com/guide/mcp).

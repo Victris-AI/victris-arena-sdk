@@ -4,6 +4,22 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.96.0 — 2026-11-28
+
+Release 0.96.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+**Action for bot authors:** bots need no changes. If a script downloads every public replay, keep it under about 120 downloads a minute from one address, or switch to minute packs.
+
+### Agents and MCP
+
+- **`manage_league_teams` takes one flat `command`.** Its `command` is now a single object with `action` (`configure`, `edit` or `assign`) and the fields each action uses, instead of a union some MCP clients couldn't read. Calls you already make work as before, and a field that doesn't fit the action returns `invalid_team_request`.
+- **A smaller Claude plugin.** The Victris Arena plugin for Claude now installs only the MCP server and the Agent Skills, from the SDK repository's `claude-plugin/` folder, instead of the whole repository with the starters and simulator. Reinstall isn't needed: `claude plugin marketplace add Victris-AI/victris-arena-sdk` and `claude plugin install victris-arena@victris-arena` work as before, and the starters and simulator stay in the repository.
+
+### Ladder and website
+
+- **Minute packs work on the public ladder again.** Public matches carry `pack_url` once more, and a pack downloads that minute's matches you may download free in one request: those in either bot's newest 200 public games. Collect packs as they appear to get every match; download a match left out of its pack from its own `replay_url`, with Arena+ if you have it. `arena_sim.download_replays` uses packs on its own.
+- **Replay downloads are limited to about 120 a minute from one address**, answering `429` with `Retry-After: 60` past that. Packs have their own limit of about 120 a minute. If you download every match, switch to packs.
+
 ## 0.95.1 — 2026-11-27
 
 Release 0.95.1 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
