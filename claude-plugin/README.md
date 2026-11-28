@@ -5,7 +5,7 @@ write. This plugin connects Claude to the Victris Arena MCP server and adds Agen
 Claude through building a bot, testing it offline, entering it on the ladder and improving it from
 its match results.
 
-This is release 0.96.0.
+This is release 0.96.1.
 
 ## What it adds
 
@@ -22,11 +22,15 @@ This is release 0.96.0.
 
 ## What it runs and sends
 
-The plugin has no hooks, commands, agents or local programs. Claude talks only to `https://victrisarena.com/mcp`.
+The plugin has no hooks, commands, agents, scripts or local programs: only Markdown, JSON and its
+icon. Claude talks only to `https://victrisarena.com/mcp`.
 When you ask Claude to build or test a bot, the skills point it to public files on `https://victrisarena.com`: the
 starter bots, the simulator (`victris-arena-sim` on npm and PyPI) and the rules. Claude downloads
 them only when you ask. Your bot runs on your own computer and connects to `wss://victrisarena.com/bot` with its
-own token, which belongs in a private environment file, never in source control.
+own token, which belongs in a private environment file, never in source control. The simulator
+skill's comparison scripts are in this repository's
+[`skills/arena-simulator/scripts/`](https://github.com/Victris-AI/victris-arena-sdk/tree/main/skills/arena-simulator/scripts),
+not in the plugin.
 
 ## Install
 

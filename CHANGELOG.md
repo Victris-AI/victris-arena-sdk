@@ -4,6 +4,18 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.96.1 — 2026-11-28
+
+Release 0.96.1 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Agents and MCP
+
+- The Claude plugin now carries only Markdown, JSON and its icon. The simulator skill's comparison
+  scripts (`compare.mjs`, `compare.py`) stay in the SDK repository's `skills/arena-simulator/scripts/`,
+  and the plugin's copy of the skill links there.
+
 ## 0.96.0 — 2026-11-28
 
 Release 0.96.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
