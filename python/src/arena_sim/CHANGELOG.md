@@ -4,6 +4,17 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.96.3 — 2026-11-29
+
+Release 0.96.3 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Ladder and website
+
+- Registering a new bot version without a label no longer, very rarely, fails with "choose different
+  wording".
+
 ## 0.96.2 — 2026-11-28
 
 Release 0.96.2 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
