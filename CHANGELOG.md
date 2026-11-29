@@ -4,6 +4,38 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.97.0 — 2026-11-29
+
+Release 0.97.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Leagues
+
+- League owners and organizers can reset their League's leaderboard from **Snapshots**, for a new
+  term, round or challenge. The standings before it are saved as a snapshot, and for a week the
+  League's leaderboard links to it. Members, teams, bots, matches and lifetime totals
+  stay. The API route is `POST /api/account/leagues/<id>/leaderboard/reset`, and a snapshot saved
+  by a reset is listed with `"reset": true`.
+
+### Agents and MCP
+
+- The `victris-arena` and `arena-simulator` skills now name the starter and simulator files with
+  links instead of showing install commands. The agent guide and the simulator guide keep the
+  commands.
+
+### Ladder and website
+
+- Leagues come in a new size: up to 500 players, between 250 and 1,000. Pick it under **Start a
+  League** or as an upgrade for a League you run. It costs $175 a month for Standard and $350 for
+  Premium.
+- The 2,000-player League costs less: $400 a month for Standard (was $500) and $800 for Premium
+  (was $1,000).
+- Leagues run more matches at once: 6 at 20 players, 8 at 50, 12 at 100, 16 at 250, 24 at 500,
+  32 at 1,000 and 48 at 2,000.
+- The `concurrent_matches` limit in `GET /api` `quotas` is now the public ladder's. Each League's
+  is `effective.max_concurrent` in `GET /api/ladders`, which now gives the number a League runs.
+
 ## 0.96.3 — 2026-11-29
 
 Release 0.96.3 · engine 0.24.0 · rules 0.22.1 · protocol 0.8

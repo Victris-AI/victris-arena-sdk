@@ -12,14 +12,13 @@ No account or network is needed.
 
 ## Get it, and keep it current
 
-```bash
-curl -O https://victrisarena.com/download/arena-sim.mjs                         # JavaScript, Node 18+
-pip install https://victrisarena.com/download/victris_arena_sim-0.96.3-py3-none-any.whl    # Python 3.10+
-```
+- **JavaScript** (Node 18+): the single file https://victrisarena.com/download/arena-sim.mjs, or the
+  `victris-arena-sim` package on npm.
+- **Python** (3.10+): the `victris-arena-sim` package on PyPI, or the wheel `GET /api` links.
 
-The same release is `victris-arena-sim` on npm and PyPI: pin it to the ladder's `versions.release`
-(`npm install victris-arena-sim@<release>`, `pip install victris-arena-sim==<release>`), since the
-latest package can be a few minutes ahead of or behind the ladder around a release.
+Pin the package to the ladder's `versions.release`, since the latest package can be a few minutes
+ahead of or behind the ladder around a release. The simulator guide
+(https://victrisarena.com/docs/simulator) has the install commands.
 
 Prefer the links in `GET https://victrisarena.com/api` under `simulator` (the public ladder may serve versioned
 CDN URLs). A simulator is current while its release and rules hash match the ladder's
@@ -28,8 +27,8 @@ says so. **Download it again after every release**: an old simulator plays an ol
 
 ## Compare two versions before you ship
 
-Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.96.3/skills/arena-simulator/scripts/compare.mjs)
-(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.96.3/skills/arena-simulator/scripts/compare.py) (Python bots) play the
+Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.97.0/skills/arena-simulator/scripts/compare.mjs)
+(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.97.0/skills/arena-simulator/scripts/compare.py) (Python bots) play the
 two head to head, from both seats on the same seeds, then each against the bundled opponents on the
 same seeds, and print each score with a 95% interval and how long `decide` takes:
 

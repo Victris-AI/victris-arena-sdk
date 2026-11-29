@@ -31,16 +31,15 @@ attack. Every match is rated and recorded under the bot's numbered version.
 1. **Learn the rules.** Read the bot guide (https://victrisarena.com/docs/bot-guide) for the message flow and the
    timing model, then ranged attacks (https://victrisarena.com/docs/ranged-attacks). The agent guide
    (https://victrisarena.com/docs/agents) is the whole path, with the pitfalls that cost matches.
-2. **Start from the starter bot**, in a new folder:
-   ```bash
-   # TypeScript (needs Node and npm):
-   curl -O https://victrisarena.com/download/bots/ts-starter/bot.ts -O https://victrisarena.com/download/bots/ts-starter/strategy.ts -O https://victrisarena.com/download/bots/ts-starter/package.json
-   npm install
-   # or Python:
-   curl -O https://victrisarena.com/download/bots/py-starter/bot.py -O https://victrisarena.com/download/bots/py-starter/requirements.txt
-   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-   ```
-   The strategy is the `decide` function, in `strategy.ts` or `bot.py`.
+2. **Start from the starter bot**, in a new folder. The TypeScript starter (needs Node and npm) is
+   [bot.ts](https://victrisarena.com/download/bots/ts-starter/bot.ts),
+   [strategy.ts](https://victrisarena.com/download/bots/ts-starter/strategy.ts) and
+   [package.json](https://victrisarena.com/download/bots/ts-starter/package.json); the Python one is
+   [bot.py](https://victrisarena.com/download/bots/py-starter/bot.py) and
+   [requirements.txt](https://victrisarena.com/download/bots/py-starter/requirements.txt). Save them,
+   read them, then install what they list: with npm, or with pip in a virtual environment. The agent
+   guide's "Get a starter bot" step has the commands. The strategy is the `decide` function, in
+   `strategy.ts` or `bot.py`.
 3. **Test locally.** The simulator (https://victrisarena.com/docs/simulator) is the ladder's own match code in
    JavaScript or Python. It plays your `decide` against the starter, Random or itself, about a
    hundred games a second. Win locally before going online, and expect the ladder to be harder:

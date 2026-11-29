@@ -52,9 +52,10 @@ simulator is current while its release and rules hash match the ladder's (`GET /
   Each release also ships the TypeScript it was built from, as source maps next to the bundles (`arena-sim.mjs.map`, `arena-sim.js.map`) and inside the Python package:
   `python -m arena_sim source ./arena-src` writes it out (`packages/engine/src/…`, `packages/sim/src/…`)
   with that release's `CHANGELOG.md`.
-- **Go back to a release.** Every release's downloads stay at `/download/<release>/…`, for example
-  `pip install https://victrisarena.com/download/0.41.1/arena_sim-0.41.1-py3-none-any.whl`, so you can
-  re-run training or evaluation on the simulator a policy was trained on.
+- **Go back to a release.** Every release's downloads stay at `/download/<release>/…` (for example
+  the wheel https://victrisarena.com/download/0.41.1/arena_sim-0.41.1-py3-none-any.whl), and each
+  release is on npm and PyPI, so you can re-run training or evaluation on the simulator a policy
+  was trained on.
 
 ```bash
 python -m arena_sim check https://victrisarena.com   # says whether it's current, and how to update
