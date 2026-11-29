@@ -14,7 +14,7 @@ No account or network is needed.
 
 ```bash
 curl -O https://victrisarena.com/download/arena-sim.mjs                         # JavaScript, Node 18+
-pip install https://victrisarena.com/download/victris_arena_sim-0.96.1-py3-none-any.whl    # Python 3.10+
+pip install https://victrisarena.com/download/victris_arena_sim-0.96.2-py3-none-any.whl    # Python 3.10+
 ```
 
 The same release is `victris-arena-sim` on npm and PyPI: pin it to the ladder's `versions.release`
@@ -28,8 +28,8 @@ says so. **Download it again after every release**: an old simulator plays an ol
 
 ## Compare two versions before you ship
 
-Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.96.1/skills/arena-simulator/scripts/compare.mjs)
-(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.96.1/skills/arena-simulator/scripts/compare.py) (Python bots) play the
+Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.96.2/skills/arena-simulator/scripts/compare.mjs)
+(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.96.2/skills/arena-simulator/scripts/compare.py) (Python bots) play the
 two head to head, from both seats on the same seeds, then each against the bundled opponents on the
 same seeds, and print each score with a 95% interval and how long `decide` takes:
 

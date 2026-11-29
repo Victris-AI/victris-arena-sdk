@@ -4,6 +4,16 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.96.2 — 2026-11-28
+
+Release 0.96.2 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Ladder and website
+
+- **The Leagues page says what a private League adds up front.** Its opening now explains that a League is the full Victris Arena experience, where you only compete against your colleagues or classmates. An example shows two members' bots squaring off above their League's standings.
+
 ## 0.96.1 — 2026-11-28
 
 Release 0.96.1 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
