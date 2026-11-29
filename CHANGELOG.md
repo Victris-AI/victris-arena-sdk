@@ -4,6 +4,42 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.98.0 — 2026-11-29
+
+Release 0.98.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Ladder and website
+
+- Replays play more smoothly. Shots fly at an even speed all the way to where they land, a
+  fighter walking across the arena keeps moving between its steps instead of hopping tile to
+  tile, and the camera follows the fight without jolting each tick. Heavy blows nudge the camera
+  in a little, and playback eases back to speed after a slow-motion impact. Pause or step through
+  a replay and every fighter still stands on its own tile. Watch Live, Recent matches, the title
+  screen and the MCP replay view play the same way; the tutorial keeps its turn-by-turn steps.
+- The home page now goes on below the title screen: what Victris Arena is, why it's a safe place
+  to practise with coding agents and machine learning, how a first bot reaches the ladder, the
+  house bots to work up through, a way in for agents, training and Leagues, and common questions.
+  The site's links moved to the foot of the page. The arrow keys pick from the menu while it's in
+  view and scroll the page further down.
+- Emails from Victris Arena link to the agent guide's page instead of its raw text. Welcome and
+  getting-started emails point to Create a Bot. League invitations say what Victris Arena is and
+  show their expiry as a date. Announcement emails show readable preview text, and their button
+  opens the page the message is about.
+
+### Agents and MCP
+
+- The Victris Arena plugin for Claude fetches the starter bots, the simulator and its comparison
+  scripts from the plugin's own release, and checks each file's SHA-256 before running it.
+
+### Leagues
+
+- League settings no longer include `max_concurrent`. How many matches a League runs at once comes
+  from its size, as before, and `effective.max_concurrent` in `GET /api/ladders` shows it. A
+  `PUT /api/account/leagues/<id>` that still sends `max_concurrent` works and ignores it, including
+  while the League runs.
+
 ## 0.97.0 — 2026-11-29
 
 Release 0.97.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8

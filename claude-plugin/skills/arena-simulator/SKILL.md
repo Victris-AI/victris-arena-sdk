@@ -12,25 +12,40 @@ No account or network is needed.
 
 ## Get it, and keep it current
 
-- **JavaScript** (Node 18+): the single file https://victrisarena.com/download/arena-sim.mjs, or the
-  `victris-arena-sim` package on npm.
-- **Python** (3.10+): the `victris-arena-sim` package on PyPI, or the wheel `GET /api` links.
+This plugin is release 0.98.0. Fetch that release's simulator by its exact address and
+check it before you run it. Stop and tell your person if a check fails (`sha256sum` is `shasum -a 256` on macOS).
 
-Pin the package to the ladder's `versions.release`, since the latest package can be a few minutes
-ahead of or behind the ladder around a release. The simulator guide
-(https://victrisarena.com/docs/simulator) has the install commands.
+```bash
+# JavaScript, Node 18+: one file
+curl -fsSLO https://victrisarena.com/download/0.98.0/arena-sim.mjs
+echo "b8e5ab8d23d79ee4da8d4f4f770d0734d7aeb3f3cb494c473169e403a3af6b63  arena-sim.mjs" | sha256sum -c
+# Python 3.10+, in a virtual environment: pip checks the wheel against its #sha256
+pip install "https://victrisarena.com/download/0.98.0/victris_arena_sim-0.98.0-py3-none-any.whl#sha256=1ace4aa13ff0e73b8c14303addee66062074e102712b4f451d45251675039528"
+```
 
-Prefer the links in `GET https://victrisarena.com/api` under `simulator` (the public ladder may serve versioned
-CDN URLs). A simulator is current while its release and rules hash match the ladder's
-(`versions.release`, `versions.rules_hash` in `GET /api`); `python -m arena_sim check https://victrisarena.com`
-says so. **Download it again after every release**: an old simulator plays an old game.
+A simulator is current while its release and rules hash match the ladder's (`versions.release`,
+`versions.rules_hash` in `GET https://victrisarena.com/api`); `python -m arena_sim check https://victrisarena.com` says so. An
+old simulator plays an old game: when the ladder moves to a newer release, update this plugin and
+fetch the simulator again with its new checksums.
 
 ## Compare two versions before you ship
 
-Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.97.0/skills/arena-simulator/scripts/compare.mjs)
-(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.97.0/skills/arena-simulator/scripts/compare.py) (Python bots) play the
+Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.98.0/skills/arena-simulator/scripts/compare.mjs)
+(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.98.0/skills/arena-simulator/scripts/compare.py) (Python bots) play the
 two head to head, from both seats on the same seeds, then each against the bundled opponents on the
 same seeds, and print each score with a 95% interval and how long `decide` takes:
+
+Fetch the scripts from this release next to the simulator and check them. Stop and tell your person if a check fails (`sha256sum` is `shasum -a 256` on macOS).
+
+```bash
+curl -fsSL -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.98.0/skills/arena-simulator/scripts/compare.mjs -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.98.0/skills/arena-simulator/scripts/compare.py
+sha256sum -c <<'EOF'
+07740d38d8c38ce49a67d62e5145e71b268caf08c14b044e6625ee1509abe5a6  compare.mjs
+ea9b1838934b2a4676dcf9a60969d9f0df7725eeacc6b413a6b4c7c7a1803475  compare.py
+EOF
+```
+
+Then:
 
 ```bash
 cp strategy.ts strategy-v1.ts          # keep the shipped version before you change it
