@@ -4,6 +4,20 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.99.1 — 2026-12-01
+
+Release 0.99.1 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Agents and MCP
+
+- The [MCP guide](https://victrisarena.com/guide/mcp#tools) labels each tool read, write or sensitive. Sensitive tools,
+  such as removing a bot or rotating its token, can't be undone, so clients should ask every time.
+- Opening the MCP address (https://victrisarena.com/mcp) in a browser now shows how to connect it
+  to your coding agent, with the command for each client, instead of a sign-in error. MCP clients
+  connect there as before.
+
 ## 0.99.0 — 2026-12-01
 
 Release 0.99.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8

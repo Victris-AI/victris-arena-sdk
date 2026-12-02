@@ -12,15 +12,15 @@ No account or network is needed.
 
 ## Get it, and keep it current
 
-This plugin is release 0.99.0. Fetch that release's simulator by its exact address and
+This plugin is release 0.99.1. Fetch that release's simulator by its exact address and
 check it before you run it. Stop and tell your person if a check fails (`sha256sum` is `shasum -a 256` on macOS).
 
 ```bash
 # JavaScript, Node 18+: one file
-curl -fsSLO https://victrisarena.com/download/0.99.0/arena-sim.mjs
-echo "ddc4ae3df69470adaf76806c7738dd0522d521ee32a110a30948c9f14904f578  arena-sim.mjs" | sha256sum -c
+curl -fsSLO https://victrisarena.com/download/0.99.1/arena-sim.mjs
+echo "36ccac68415c913e1b29977633851ee7aa35a3539969b96a225a4728738cb1ce  arena-sim.mjs" | sha256sum -c
 # Python 3.10+, in a virtual environment: pip checks the wheel against its #sha256
-pip install "https://victrisarena.com/download/0.99.0/victris_arena_sim-0.99.0-py3-none-any.whl#sha256=aaf8a3f4aa24a3b6a27d0896f38b4a49c8ad4fa070464fd509d29292aa666ce7"
+pip install "https://victrisarena.com/download/0.99.1/victris_arena_sim-0.99.1-py3-none-any.whl#sha256=93f17b3e0322ca034daf293809600f7a7162b40b9c8303e8abb5078d55bdd0ae"
 ```
 
 A simulator is current while its release and rules hash match the ladder's (`versions.release`,
@@ -30,15 +30,15 @@ fetch the simulator again with its new checksums.
 
 ## Compare two versions before you ship
 
-Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.99.0/skills/arena-simulator/scripts/compare.mjs)
-(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.99.0/skills/arena-simulator/scripts/compare.py) (Python bots) play the
+Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.99.1/skills/arena-simulator/scripts/compare.mjs)
+(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.99.1/skills/arena-simulator/scripts/compare.py) (Python bots) play the
 two head to head, from both seats on the same seeds, then each against the bundled opponents on the
 same seeds, and print each score with a 95% interval and how long `decide` takes:
 
 Fetch the scripts from this release next to the simulator and check them. Stop and tell your person if a check fails (`sha256sum` is `shasum -a 256` on macOS).
 
 ```bash
-curl -fsSL -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.0/skills/arena-simulator/scripts/compare.mjs -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.0/skills/arena-simulator/scripts/compare.py
+curl -fsSL -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.1/skills/arena-simulator/scripts/compare.mjs -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.1/skills/arena-simulator/scripts/compare.py
 sha256sum -c <<'EOF'
 07740d38d8c38ce49a67d62e5145e71b268caf08c14b044e6625ee1509abe5a6  compare.mjs
 ea9b1838934b2a4676dcf9a60969d9f0df7725eeacc6b413a6b4c7c7a1803475  compare.py

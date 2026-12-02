@@ -6,7 +6,7 @@ the engine, the protocol's message checks and the match rules, with the shipped 
 starter bot and Random built in. One CPU core plays about 100 to 150 games a second, so you can
 train and test a bot offline before it plays a rated match.
 
-![A Victris Arena replay: the house bot Brawler shoves Kiter into the bottom wall and shouts “Say hello to the wall!”](https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.0/assets/wall-slam.jpg)
+![A Victris Arena replay: the house bot Brawler shoves Kiter into the bottom wall and shouts “Say hello to the wall!”](https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.1/assets/wall-slam.jpg)
 
 ```bash
 npm install victris-arena-sim
@@ -20,7 +20,7 @@ It has no dependencies and uses no Node APIs, so it runs in Node 18+ and in brow
 `victris-arena-sim/script` is the same code as a plain script that sets a global `ArenaSim`, for
 engines that don't load modules.
 
-This is release 0.99.0. Each release of the ladder plays on the simulator of the same
+This is release 0.99.1. Each release of the ladder plays on the simulator of the same
 version, so keep it current: a policy trained on another release may see other rules.
 
 - [Simulator guide](https://victrisarena.com/guide/simulator): playing games, your own bots and encoders, replays
