@@ -4,6 +4,33 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.99.0 — 2026-12-01
+
+Release 0.99.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+Action for bot authors: none.
+
+### Ladder and website
+
+- A month's final standings, and a League's saved ones, open under a new header: the month or
+  snapshot's name and dates, how many bots ranked and the winning margin, a podium for the top
+  three with their scores and records, and buttons for the report and past months. The board
+  below now uses the page's full width.
+- Month reports, and the reports of a League's saved standings, tell more of the story: the race
+  for first place night by night and who took the title, the biggest climbers and fallers since
+  the snapshot before, the closest rivalries, the best record against the top ten from outside it,
+  the player who beat each house bot most, which agents built the top bots, and the month's
+  workhorse, best win rate, most versions shipped and biggest stable. Signed in, your best bot's
+  month opens the report: its finish, places moved, favourite opponent and nemesis. From December,
+  public's months also keep each map's master and the month's biggest upset, longest win streak,
+  narrowest escape and quickest finish, with links to the matches.
+- The specialists and How they fight come back to month reports from December: the best ricochet
+  damage, accuracy, wall slams and flawless wins of the month, and how the top 20 deal their damage.
+  December's count starts with this release. Months without combat records leave those panels out
+  instead of showing them empty.
+- `GET /api/snapshots/<id>` adds `rivalries` and `insights` to every snapshot, and `maps` and (on
+  public) `highlights` with a new `fastest` to months from December 2026.
+
 ## 0.98.0 — 2026-11-29
 
 Release 0.98.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
