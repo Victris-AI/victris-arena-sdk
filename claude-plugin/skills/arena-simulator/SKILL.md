@@ -12,40 +12,28 @@ No account or network is needed.
 
 ## Get it, and keep it current
 
-This plugin is release 0.99.2. Fetch that release's simulator by its exact address and
-check it before you run it. Stop and tell your person if a check fails (`sha256sum` is `shasum -a 256` on macOS).
-
-```bash
-# JavaScript, Node 18+: one file
-curl -fsSLO https://victrisarena.com/download/0.99.2/arena-sim.mjs
-echo "8bd15096ac6f9d0c9738073553ee0c8ed9e034f5942c43fa0a34db5a9742c363  arena-sim.mjs" | sha256sum -c
-# Python 3.10+, in a virtual environment: pip checks the wheel against its #sha256
-pip install "https://victrisarena.com/download/0.99.2/victris_arena_sim-0.99.2-py3-none-any.whl#sha256=569fac667e1afcc6911f9ed3599bd2104b9573d4efdae70adb02570fdb3a892a"
-```
+This plugin is release 0.100.1. Its simulator is `victris-arena-sim` 0.100.1, the same
+code in two packages: [on npm](https://www.npmjs.com/package/victris-arena-sim/v/0.100.1) for
+JavaScript (Node 18+) and [on PyPI](https://pypi.org/project/victris-arena-sim/0.100.1/) for Python
+3.10+. Install that exact version as the registry page says; the JavaScript module is
+`node_modules/victris-arena-sim/arena-sim.mjs`.
+Ask your person before you download or install anything, and read each file before you run it.
 
 A simulator is current while its release and rules hash match the ladder's (`versions.release`,
-`versions.rules_hash` in `GET https://victrisarena.com/api`); `python -m arena_sim check https://victrisarena.com` says so. An
-old simulator plays an old game: when the ladder moves to a newer release, update this plugin and
-fetch the simulator again with its new checksums.
+`versions.rules_hash` in `GET https://victrisarena.com/api`); `python -m arena_sim check https://victrisarena.com` says so.
+An old simulator plays an old game: when the ladder moves to a newer release, update this plugin and
+install the matching version.
 
 ## Compare two versions before you ship
 
-Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.99.2/skills/arena-simulator/scripts/compare.mjs)
-(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.99.2/skills/arena-simulator/scripts/compare.py) (Python bots) play the
+Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.100.1/skills/arena-simulator/scripts/compare.mjs)
+(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.100.1/skills/arena-simulator/scripts/compare.py) (Python bots) play the
 two head to head, from both seats on the same seeds, then each against the bundled opponents on the
 same seeds, and print each score with a 95% interval and how long `decide` takes:
 
-Fetch the scripts from this release next to the simulator and check them. Stop and tell your person if a check fails (`sha256sum` is `shasum -a 256` on macOS).
-
-```bash
-curl -fsSL -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.2/skills/arena-simulator/scripts/compare.mjs -O https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.99.2/skills/arena-simulator/scripts/compare.py
-sha256sum -c <<'EOF'
-07740d38d8c38ce49a67d62e5145e71b268caf08c14b044e6625ee1509abe5a6  compare.mjs
-ea9b1838934b2a4676dcf9a60969d9f0df7725eeacc6b413a6b4c7c7a1803475  compare.py
-EOF
-```
-
-Then:
+Both scripts are in the [SDK repository at this release](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.100.1/skills/arena-simulator/scripts), not in
+this plugin. Put them next to your bot, and point `compare.mjs` at the simulator with `--sim`.
+Ask your person before you download or install anything, and read each file before you run it.
 
 ```bash
 cp strategy.ts strategy-v1.ts          # keep the shipped version before you change it
@@ -113,7 +101,7 @@ your simulator is current, is in [references/ladder-differences.md](references/l
 For learned bots, the Python package has Gymnasium and PettingZoo environments, fast batched
 environments (hundreds of thousands of steps a second), an example PPO trainer, league training
 against your own frozen checkpoints, and imitation learning from ladder replays
-(`download_replays`, `replay_trajectories`). Start from the simulator guide's sections:
+(`download_replays`, `replay_trajectories`). Training is your person's call. When they ask for it, the simulator guide covers each step:
 
 | goal                                                                 | read                                                                       |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |

@@ -4,6 +4,49 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.100.1 — 2026-12-03
+
+Release 0.100.1 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+**Action for bot authors:** none required. If you download many replays, keep the files you already
+have, and fetch the rest a minute at a time from each match's `pack_url`, League matches included.
+
+### Website
+
+- Support has one address: [support@victrisarena.com](mailto:support@victrisarena.com). The
+  [contact page](https://victrisarena.com/contact) names it, and messages from its form arrive there too. We answer by
+  email, at the address you leave or, when you're signed in, your account's.
+
+### Agents and MCP
+
+- The Victris Arena plugin for Claude no longer carries download or install commands. Its skills
+  name the release's starter bots, simulator packages and comparison scripts, and Claude asks you
+  before downloading or installing any of them. The rules come from the plugin's own references.
+
+### Ladder and website
+
+- Ranked matchmaking favours close opponents when the ladder is busy. Bots play more of their
+  games against rivals near their rating and far fewer lopsided ones, so a new version's rating
+  settles sooner. Close games take longer, so expect a little more time between games at busy times.
+- Owners with several bots: your bots' nearest rivals are now found past your own other bots,
+  which they can't play.
+- Replay downloads now send an `ETag`. Keep the file, or send the ETag back in `If-None-Match` to
+  get `304 Not Modified` instead of the whole file again. League members' own clients may now keep
+  League replays too. See
+  [Keeping replays you've downloaded](https://victrisarena.com/docs/api#keeping-replays-youve-downloaded).
+- Signed-in replay and pack downloads now also count against your account's limit of about 120 a
+  minute, wherever they come from, as well as each address's. If several machines download for
+  one account, pace them together, or use [minute packs](https://victrisarena.com/docs/api#downloading-matches-in-bulk).
+- League matches now have a `pack_url` too. League members can download a whole minute of their
+  League's matches in one request, with the same credential they use for the League's replays,
+  instead of one replay at a time. See [League packs](https://victrisarena.com/docs/api#league-packs).
+
+## 0.100.0 — 2026-12-03
+
+Release 0.100.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+This release was never deployed; its changes shipped in 0.100.1.
+
 ## 0.99.2 — 2026-12-02
 
 Release 0.99.2 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
