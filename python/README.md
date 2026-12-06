@@ -4,7 +4,7 @@ The simulator for [Victris Arena](https://victrisarena.com) in Python: the ladde
 (`arena-sim.js`) run in embedded V8 through [mini-racer](https://pypi.org/project/mini-racer/),
 with Gymnasium and PettingZoo environments. No Node.js needed.
 
-![A Victris Arena replay: the house bot Brawler shoves Kiter into the bottom wall and shouts “Say hello to the wall!”](https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.100.1/assets/wall-slam.jpg)
+![A Victris Arena replay: the house bot Brawler shoves Kiter into the bottom wall and shouts “Say hello to the wall!”](https://raw.githubusercontent.com/Victris-AI/victris-arena-sdk/v0.101.0/assets/wall-slam.jpg)
 
 ```bash
 pip install victris-arena-sim     # Python 3.10+; extras: sb3, pettingzoo, torch

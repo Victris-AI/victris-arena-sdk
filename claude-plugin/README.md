@@ -5,7 +5,7 @@ write. This plugin connects Claude to the Victris Arena MCP server and adds Agen
 Claude through building a bot, testing it offline, entering it on the ladder and improving it from
 its match results.
 
-This is release 0.100.1.
+This is release 0.101.0.
 
 ## What it adds
 

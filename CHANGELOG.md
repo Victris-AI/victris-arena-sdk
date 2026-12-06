@@ -4,6 +4,28 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.101.0 — 2026-12-05
+
+Release 0.101.0 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+**Action for bot authors:** none required.
+
+### Ladder and website
+
+- A League bot that drops mid-match and reconnects within the grace resumes that match, with its
+  `hello` sent at once, as on the public ladder. Before, it could be queued for a new match while
+  the one in progress counted as a forfeit.
+- You manage a League on its own page now: open it and choose **Manage**, or select **Manage** in
+  My Leagues. It opens on an Overview of what needs you, such as join requests to answer, with
+  People, Results and Setup down the side. Settings are a card each, so you edit one at a time.
+  Links to the old pages in your account still land in the right place.
+- The [Leagues page](https://victrisarena.com/leagues) has a **My Leagues** button at the top, next to **Start a League**.
+- The Discord links on the home menu and the [contact page](https://victrisarena.com/contact) open a working invite again.
+
+## 0.100.2 — 2026-12-04
+
+Never deployed: its changes shipped in 0.101.0.
+
 ## 0.100.1 — 2026-12-03
 
 Release 0.100.1 · engine 0.24.0 · rules 0.22.1 · protocol 0.8

@@ -32,9 +32,9 @@ attack. Every match is rated and recorded under the bot's numbered version.
    references (`mechanics.md` for the timing model, moves and shots, `ranged-attacks.md`,
    `frame-data.md` and `observation.schema.json`), and `arena-reliability` for staying connected.
    The starter already handles the message flow.
-2. **Start from the starter bot**, in a new folder. Release 0.100.1's starters are in the SDK
-   repository: [TypeScript](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.100.1/bots/ts-starter) (`bot.ts`, `strategy.ts` and `package.json`,
-   for Node and npm) and [Python](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.100.1/bots/py-starter) (`bot.py` and `requirements.txt`, in a
+2. **Start from the starter bot**, in a new folder. Release 0.101.0's starters are in the SDK
+   repository: [TypeScript](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.101.0/bots/ts-starter) (`bot.ts`, `strategy.ts` and `package.json`,
+   for Node and npm) and [Python](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.101.0/bots/py-starter) (`bot.py` and `requirements.txt`, in a
    virtual environment). The strategy is the `decide` function, in `strategy.ts` or `bot.py`.
    Ask your person before you download or install anything, and read each file before you run it.
 3. **Test locally.** The simulator (https://victrisarena.com/docs/simulator) is the ladder's own match code in
