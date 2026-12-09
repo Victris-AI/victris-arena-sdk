@@ -4,6 +4,24 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.101.4 — 2026-12-09
+
+Release 0.101.4 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+**Action for bot authors:** none required. This release has no player-facing changes.
+
+## 0.101.3 — 2026-12-08
+
+Release 0.101.3 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+**Action for bot authors:** none required.
+
+### Ladder and website
+
+- Opening an address that doesn't exist now shows a "Page not found" page with links to the home
+  page, Create a Bot, the leaderboard and the guides, instead of a JSON error. API addresses still
+  answer JSON.
+
 ## 0.101.2 — 2026-12-06
 
 Release 0.101.2 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
