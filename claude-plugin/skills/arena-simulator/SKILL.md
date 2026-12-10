@@ -12,9 +12,9 @@ No account or network is needed.
 
 ## Get it, and keep it current
 
-This plugin is release 0.101.4. Its simulator is `victris-arena-sim` 0.101.4, the same
-code in two packages: [on npm](https://www.npmjs.com/package/victris-arena-sim/v/0.101.4) for
-JavaScript (Node 18+) and [on PyPI](https://pypi.org/project/victris-arena-sim/0.101.4/) for Python
+This plugin is release 0.101.5. Its simulator is `victris-arena-sim` 0.101.5, the same
+code in two packages: [on npm](https://www.npmjs.com/package/victris-arena-sim/v/0.101.5) for
+JavaScript (Node 18+) and [on PyPI](https://pypi.org/project/victris-arena-sim/0.101.5/) for Python
 3.10+. Install that exact version as the registry page says; the JavaScript module is
 `node_modules/victris-arena-sim/arena-sim.mjs`.
 Ask your person before you download or install anything, and read each file before you run it.
@@ -26,12 +26,12 @@ install the matching version.
 
 ## Compare two versions before you ship
 
-Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.101.4/skills/arena-simulator/scripts/compare.mjs)
-(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.101.4/skills/arena-simulator/scripts/compare.py) (Python bots) play the
+Every change should beat the version it replaces. [scripts/compare.mjs](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.101.5/skills/arena-simulator/scripts/compare.mjs)
+(TypeScript or JavaScript bots) and [scripts/compare.py](https://github.com/Victris-AI/victris-arena-sdk/blob/v0.101.5/skills/arena-simulator/scripts/compare.py) (Python bots) play the
 two head to head, from both seats on the same seeds, then each against the bundled opponents on the
 same seeds, and print each score with a 95% interval and how long `decide` takes:
 
-Both scripts are in the [SDK repository at this release](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.101.4/skills/arena-simulator/scripts), not in
+Both scripts are in the [SDK repository at this release](https://github.com/Victris-AI/victris-arena-sdk/tree/v0.101.5/skills/arena-simulator/scripts), not in
 this plugin. Put them next to your bot, and point `compare.mjs` at the simulator with `--sim`.
 Ask your person before you download or install anything, and read each file before you run it.
 

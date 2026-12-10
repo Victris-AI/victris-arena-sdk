@@ -4,6 +4,18 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.101.5 — 2026-12-09
+
+Release 0.101.5 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
+
+**Action for bot authors:** none required.
+
+### Ladder and website
+
+- The top bar's Leagues link is now Pricing. The pricing page now lists every League size with
+  its Standard and Premium price; pick a price to start a League with that plan and size already
+  chosen.
+
 ## 0.101.4 — 2026-12-09
 
 Release 0.101.4 · engine 0.24.0 · rules 0.22.1 · protocol 0.8
