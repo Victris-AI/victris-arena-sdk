@@ -1,6 +1,7 @@
 """Gymnasium environments: one match an episode.
 
-`ArenaEnv` is a standard single environment against a house bot. `ArenaVectorEnv` (against house
+`ArenaEnv` is a standard single environment against a house bot (`RoundupEnv` is the same for
+Roundup; every environment takes `game`). `ArenaVectorEnv` (against house
 bots, your own policies or scripted bots) and `ArenaSelfPlayEnv` (both fighters yours) run many
 matches in one simulator and step them in one call, which is what makes the simulator fast from
 Python: a call into V8 costs several ticks' worth of time, so one call per environment per tick
@@ -19,18 +20,20 @@ from gymnasium.vector import AutoresetMode, VectorEnv
 from gymnasium.vector.utils import batch_space, concatenate, create_empty_array
 
 from ._core import Simulator
-from .encoding import Encoder, MessageSpace, Raw, win_loss
+from .encoding import Encoder, MessageSpace, Raw, Roundup, win_loss
 
 Reward = Callable[[dict, dict], float]
 """(the observation acted on, the message that came back: the next observation or `end`) -> reward"""
 
 
-def _game_options(opponent: str, map: str | None) -> dict[str, Any]:
-    return {"opponent": opponent, **({"map": map} if map else {})}
+def _game_options(opponent: str, map: str | None, game: str | None = None) -> dict[str, Any]:
+    return {"opponent": opponent, **({"map": map} if map else {}), **({"game": game} if game else {})}
 
 
 class ArenaEnv(gymnasium.Env):
     """One match an episode, as fighter 1 against a house bot ("ts-starter" or "random").
+
+    `game` is "duel" (the default) or "roundup"; `RoundupEnv` sets Roundup up for you.
 
     Each reset draws the match's seed from the environment's random generator, so
     `reset(seed=s)` makes the episodes that follow reproducible; `info["seed"]` is the match's
@@ -42,9 +45,10 @@ class ArenaEnv(gymnasium.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, opponent: str = "ts-starter", encoder: Encoder | None = None, reward: Reward = win_loss,
-                 map: str | None = None, source: str | os.PathLike[str] | None = None):
+                 map: str | None = None, source: str | os.PathLike[str] | None = None, game: str | None = None):
         self.opponent = opponent
         self.map = map
+        self.game = game
         self.encoder = encoder or Raw()
         self.reward = reward
         self.observation_space = self.encoder.observation_space
@@ -68,7 +72,7 @@ class ArenaEnv(gymnasium.Env):
     def reset(self, *, seed: int | None = None, options: dict[str, Any] | None = None) -> tuple[Any, dict[str, Any]]:
         super().reset(seed=seed)
         game_seed = int(self.np_random.integers(0, 2**31))
-        hello, first = self._sim.start(0, seed=game_seed, **_game_options(self.opponent, self.map))
+        hello, first = self._sim.start(0, seed=game_seed, **_game_options(self.opponent, self.map, self.game))
         self._hello, self._obs = hello[1], first[1]
         return self.encoder.encode(self._obs, self._hello), self._info(seed=game_seed)
 
@@ -83,6 +87,16 @@ class ArenaEnv(gymnasium.Env):
 
     def close(self) -> None:
         self._sim.close()
+
+
+class RoundupEnv(ArenaEnv):
+    """`ArenaEnv` for Roundup: one match an episode against the Roundup starter ("roundup-starter"
+    or "random"), with the `Roundup` encoder unless you give another. Each reset's meadow is drawn
+    with the seed, as the ladder picks one, unless `map` names it."""
+
+    def __init__(self, opponent: str = "roundup-starter", encoder: Encoder | None = None, reward: Reward = win_loss,
+                 map: str | None = None, source: str | os.PathLike[str] | None = None):
+        super().__init__(opponent, encoder or Roundup(), reward, map, source, game="roundup")
 
 
 def _objects(values: list[Any]) -> np.ndarray:
@@ -141,16 +155,18 @@ class _Seats(VectorEnv):
     """
 
     def __init__(self, num_games: int, seats: list[tuple[int, int]], encoder: Encoder | None, reward: Reward,
-                 map: str | None, source: str | os.PathLike[str] | None, autoreset_mode: AutoresetMode = AutoresetMode.NEXT_STEP):
+                 map: str | None, source: str | os.PathLike[str] | None, autoreset_mode: AutoresetMode = AutoresetMode.NEXT_STEP,
+                 game: str | None = None):
         if autoreset_mode not in (AutoresetMode.NEXT_STEP, AutoresetMode.SAME_STEP):
             raise ValueError("autoreset_mode is AutoresetMode.NEXT_STEP or AutoresetMode.SAME_STEP")
         self.metadata = {"autoreset_mode": autoreset_mode}
         if encoder is None or isinstance(encoder.observation_space, MessageSpace):
-            raise ValueError(f"{type(self).__name__} needs an encoder with array spaces, such as arena_sim.Basic()")
+            raise ValueError(f"{type(self).__name__} needs an encoder with array spaces, such as arena_sim.Basic() or arena_sim.Roundup()")
         self.num_games = num_games
         self.num_envs = len(seats)
         self._seats = seats
         self.map = map
+        self.game = game
         self.encoder = encoder
         self.reward = reward
         self.single_observation_space = encoder.observation_space
@@ -174,7 +190,8 @@ class _Seats(VectorEnv):
 
     def _start(self, g: int) -> None:
         self._seeds[g] = int(self._rng.integers(0, 2**31))
-        options = {"seed": int(self._seeds[g]), **self._options(g), **({"map": self.map} if self.map else {})}
+        options = {"seed": int(self._seeds[g]), **self._options(g), **({"map": self.map} if self.map else {}),
+                   **({"game": self.game} if self.game else {})}
         self._hello[g], self._obs[g] = self._sim.start(g, **options)
         self._done[g] = False
 
@@ -253,8 +270,8 @@ class ArenaVectorEnv(_Seats):
 
     def __init__(self, num_envs: int, opponent: Any = "ts-starter", encoder: Encoder | None = None,
                  reward: Reward = win_loss, map: str | None = None, source: str | os.PathLike[str] | None = None,
-                 autoreset_mode: AutoresetMode = AutoresetMode.NEXT_STEP):
-        super().__init__(num_envs, [(g, 1) for g in range(num_envs)], encoder, reward, map, source, autoreset_mode)
+                 autoreset_mode: AutoresetMode = AutoresetMode.NEXT_STEP, game: str | None = None):
+        super().__init__(num_envs, [(g, 1) for g in range(num_envs)], encoder, reward, map, source, autoreset_mode, game)
         self.set_opponents(opponent)
         self._playing: list[Any] = [None] * num_envs
 
@@ -294,5 +311,5 @@ class ArenaSelfPlayEnv(_Seats):
 
     def __init__(self, num_games: int, encoder: Encoder | None = None, reward: Reward = win_loss,
                  map: str | None = None, source: str | os.PathLike[str] | None = None,
-                 autoreset_mode: AutoresetMode = AutoresetMode.NEXT_STEP):
-        super().__init__(num_games, [(g, f) for g in range(num_games) for f in (1, 2)], encoder, reward, map, source, autoreset_mode)
+                 autoreset_mode: AutoresetMode = AutoresetMode.NEXT_STEP, game: str | None = None):
+        super().__init__(num_games, [(g, f) for g in range(num_games) for f in (1, 2)], encoder, reward, map, source, autoreset_mode, game)

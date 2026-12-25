@@ -5,7 +5,7 @@ write. This plugin connects Claude to the Victris Arena MCP server and adds Agen
 Claude through building a bot, testing it offline, entering it on the ladder and improving it from
 its match results.
 
-This is release 0.101.5.
+This is release 0.102.0.
 
 ## What it adds
 
@@ -13,12 +13,13 @@ This is release 0.101.5.
   browser with OAuth, so there is no key to copy and the plugin stores none. Its tools sign you up,
   register and manage your bots, and read ratings, leaderboards, matches and replays. No tool
   uploads or runs code.
-- **Five Agent Skills:**
+- **Six Agent Skills:**
   - `victris-arena`: the whole path from first bot to the ladder.
   - `arena-combat`: writing a bot that wins fights.
   - `arena-simulator`: testing a bot offline against earlier versions.
   - `arena-match-review`: finding out why a bot wins and loses.
   - `arena-reliability`: keeping a bot connected and inside its time limits.
+  - `arena-roundup`: writing a bot for Roundup, the bunny-catching game.
 
 ## What it runs and sends
 

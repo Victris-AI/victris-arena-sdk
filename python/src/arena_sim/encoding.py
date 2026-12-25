@@ -2,8 +2,8 @@
 
 An encoder is the part of a bot that learning replaces. `encode` turns an observation (the JSON
 the ladder sends) into the network's input, and `decode` turns the network's action into a turn.
-`Raw` passes messages through untouched. `Basic` is a small, complete starting point, meant to
-be replaced: everything it leaves out is still in the observation.
+`Raw` passes messages through untouched. `Basic` (Duel) and `Roundup` are small, complete starting
+points, meant to be replaced: everything they leave out is still in the observation.
 """
 
 from __future__ import annotations
@@ -200,6 +200,126 @@ class Basic(Encoder):
         return mask.reshape(-1)
 
 
+class Roundup(Encoder):
+    """Roundup: a grid of the meadow and the bunnies as a fixed-size list in; one of 17 movements out.
+
+    `grid` has one channel per entry of `CHANNELS`, `size` tiles square (smaller maps are padded
+    with wall). `bunnies` has `max_bunnies` rows of `BUNNY_FEATURES`, nearest first, then rows of
+    zeros: positions are relative to you, scaled by `size`. `vec` holds `FEATURES`, each scaled to
+    about 0..1. An action is a movement: 0 stands still, 1-8 step and 9-16 dash toward `DIRS`.
+    """
+
+    CHANNELS = ("wall", "self", "enemy", "bunny", "golden")
+    BUNNY_FEATURES = ("present", "dx", "dy", "golden", "hops_in")
+    FEATURES = (
+        "my_points", "their_points", "cd_move", "cd_dash", "idle", "state_ticks",
+        "enemy_dash_cd", "enemy_idle", "time", "bunnies_left", "hedge_radius", "hedge_closes_in",
+    )
+
+    def __init__(self, size: int = 21, max_bunnies: int = 16):
+        self.size = size
+        self.max_bunnies = max_bunnies
+        self.observation_space = spaces.Dict({
+            "grid": spaces.Box(0.0, 1.0, (len(self.CHANNELS), size, size), np.float32),
+            "bunnies": spaces.Box(-1.0, 1.0, (max_bunnies, len(self.BUNNY_FEATURES)), np.float32),
+            "vec": spaces.Box(0.0, 1.0, (len(self.FEATURES),), np.float32),
+        })
+        self.action_space = spaces.Discrete(17)
+        self._grids: dict[str, np.ndarray] = {}
+        self._match: object = None
+
+    def _map_grid(self, hello: dict) -> np.ndarray:
+        grid = self._grids.get(hello["map_name"])
+        if grid is None:
+            tiles = hello["map"]
+            if len(tiles) > self.size or len(tiles[0]) > self.size:
+                raise ValueError(f"map {hello['map_name']} is larger than the encoder's {self.size} tiles")
+            grid = np.ones((self.size, self.size), np.float32)  # padding is wall
+            for y, row in enumerate(tiles):
+                grid[y, : len(row)] = [1.0 if c == "#" else 0.0 for c in row]
+            self._grids[hello["map_name"]] = grid
+        return grid
+
+    def encode(self, obs: dict, hello: dict) -> dict[str, np.ndarray]:
+        if hello.get("match_id") != self._match:  # a match starts: is it on this simulator's rules?
+            self._match = hello.get("match_id")
+            check_hello(hello)
+        roundup = obs.get("roundup")
+        if roundup is None:
+            raise ValueError("the Roundup encoder needs a Roundup match (hello.game is \"roundup\")")
+        grid = np.zeros(self.observation_space["grid"].shape, np.float32)
+        grid[0] = self._map_grid(hello)
+        # The hedge closes in: every tile outside the zone is wall by now.
+        zone = obs["zone"]
+        cx, cy = zone["center"]
+        r = zone["radius"]
+        closed = np.ones((self.size, self.size), np.float32)
+        closed[max(0, cy - r) : cy + r + 1, max(0, cx - r) : cx + r + 1] = 0.0
+        grid[0] = np.maximum(grid[0], closed)
+        me = obs["self"]
+
+        def put(channel: int, pos: list[int]) -> None:
+            x, y = pos
+            if 0 <= x < self.size and 0 <= y < self.size:
+                grid[channel, y, x] = 1.0
+
+        put(1, me["pos"])
+        for e in obs["enemies"]:
+            put(2, e["pos"])
+        x0, y0 = me["pos"]
+        near = sorted(roundup["bunnies"], key=lambda b: max(abs(b["pos"][0] - x0), abs(b["pos"][1] - y0)))
+        bunnies = np.zeros(self.observation_space["bunnies"].shape, np.float32)
+        clip = lambda v: min(max(float(v), 0.0), 1.0)  # noqa: E731
+        for b in near:
+            put(4 if b["golden"] else 3, b["pos"])
+        for i, b in enumerate(near[: self.max_bunnies]):
+            bunnies[i] = [
+                1.0,
+                (b["pos"][0] - x0) / self.size,
+                (b["pos"][1] - y0) / self.size,
+                1.0 if b["golden"] else 0.0,
+                clip(b["hops_in"] / 5),
+            ]
+        enemy = obs["enemies"][0] if obs["enemies"] else None
+        scores = roundup["scores"]
+        mine = scores.get(str(me["id"]), 0)
+        theirs = sum(v for k, v in scores.items() if k != str(me["id"]))
+        cd = me["cooldowns"]
+        rules = hello["rules"]["bunnies"]
+        golden = rules["golden"]
+        total = (rules["count"] - golden["count"]) * rules["points"] + golden["count"] * golden["points"]
+        vec = [
+            clip(mine / total),
+            clip(theirs / total),
+            clip(cd.get("move", 0) / 5),
+            clip(cd.get("dash", 0) / 20),
+            1.0 if me["state"] == "idle" else 0.0,
+            clip(me["state_ticks_left"] / 10),
+            clip(enemy["dash_cooldown"] / 20) if enemy else 0.0,
+            1.0 if enemy and enemy["state"] == "idle" else 0.0,
+            obs["tick"] / hello["rules"]["max_ticks"],
+            clip(len(near) / rules["count"]),
+            clip(r / self.size * 2),
+            # 1 until the next ring is announced, then down to 0 as it closes.
+            1.0 if zone["shrinks_in"] is None else clip(zone["shrinks_in"] / 20),
+        ]
+        return {"grid": grid, "bunnies": bunnies, "vec": np.asarray(vec, np.float32)}
+
+    def decode(self, action: Any, obs: dict, hello: dict) -> dict:
+        movement = int(action)
+        if 1 <= movement <= 8:
+            return {"move": DIRS[movement - 1]}
+        if movement >= 9:
+            return {"dash": DIRS[movement - 9]}
+        return {}
+
+    def action_mask(self, obs: dict, hello: dict) -> np.ndarray:
+        """Exact: the steps and dashes the observation lists, and standing still."""
+        moves = {m["dir"] for m in obs["moves"]}
+        dashes = {d["dir"] for d in obs["dashes"]}
+        return np.array([True, *(d in moves for d in DIRS), *(d in dashes for d in DIRS)], np.int8)
+
+
 def win_loss(obs: dict | None, msg: dict) -> float:
     """The default reward: 1 for a win, -1 for a loss, 0 for a draw and for every tick before the end."""
     if msg.get("type") != "end":
@@ -216,3 +336,12 @@ def damage_trade(obs: dict, msg: dict) -> float:
     dealt = sum(e["damage"] for e in msg["events"] if e["kind"] in ("hit", "wall_slam") and e["attacker"] == me["id"])
     taken = max(0, me["hp"] - msg["self"]["hp"])  # a heal isn't a reward
     return (dealt - taken) / me["max_hp"]
+
+
+def catch_trade(obs: dict, msg: dict) -> float:
+    """Roundup: `win_loss` at the end, and every tick before it the points you caught minus the
+    points the other bot caught, a tenth each: a denser signal to start learning from."""
+    if msg.get("type") == "end":
+        return win_loss(obs, msg)
+    me = obs["self"]["id"]
+    return sum((e["points"] if e["fighter"] == me else -e["points"]) / 10 for e in msg["events"] if e["kind"] in ("caught", "combo"))

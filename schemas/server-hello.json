@@ -9,7 +9,7 @@
     },
     "protocol_version": {
       "type": "string",
-      "const": "0.8"
+      "const": "0.9"
     },
     "match_id": {
       "type": "string"
@@ -35,6 +35,14 @@
         "bot_id",
         "name"
       ]
+    },
+    "game": {
+      "type": "string",
+      "enum": [
+        "duel",
+        "roundup"
+      ],
+      "description": "the game this match plays; a bot written for one game checks this first"
     },
     "rules": {
       "type": "object",
@@ -125,6 +133,7 @@
     "match_id",
     "bot_id",
     "opponent",
+    "game",
     "rules",
     "map",
     "map_name",

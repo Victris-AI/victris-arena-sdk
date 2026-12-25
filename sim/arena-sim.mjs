@@ -437,8 +437,51 @@ function cutsCorner(map, from, dir) {
 function stepBlocked(map, from, dir) {
 	return isWall(map, add(from, DIR_VEC[dir])) || cutsCorner(map, from, dir);
 }
+/**
+* The map's symmetry: a half turn, or a mirror on either axis, that maps walls onto walls, the
+* first two spawns onto each other and pickups onto pickups of their kind. Null if it has none.
+*/
+function mapSymmetry(map) {
+	const { width: w, height: h } = map;
+	const check = (f) => {
+		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (tileAt(map, [x, y]) !== tileAt(map, f(x, y))) return false;
+		const [a, b] = map.spawns;
+		const fa = f(a[0], a[1]);
+		if (fa[0] !== b[0] || fa[1] !== b[1]) return false;
+		return map.pickups.every((p) => {
+			const q = f(p.pos[0], p.pos[1]);
+			return map.pickups.some((o) => o.kind === p.kind && o.pos[0] === q[0] && o.pos[1] === q[1]);
+		});
+	};
+	const f = [
+		(x, y) => [w - 1 - x, h - 1 - y],
+		(x, y) => [w - 1 - x, y],
+		(x, y) => [x, h - 1 - y]
+	].find(check);
+	return f ? (p) => f(p[0], p[1]) : null;
+}
 function mapCenter(map) {
 	return [map.width - 1 >> 1, map.height - 1 >> 1];
+}
+var hedgedMaps = /* @__PURE__ */ new WeakMap();
+/**
+* `map` with every tile farther than `radius` from the centre grown over with hedge: the meadow
+* once Roundup's hedge has closed in that far. The same object each time, so callers can cache by it.
+*/
+function hedgedMap(map, radius) {
+	const [cx, cy] = mapCenter(map);
+	if (radius >= Math.max(cx, map.width - 1 - cx, cy, map.height - 1 - cy)) return map;
+	let byRadius = hedgedMaps.get(map);
+	if (!byRadius) hedgedMaps.set(map, byRadius = /* @__PURE__ */ new Map());
+	let out = byRadius.get(radius);
+	if (!out) {
+		const tiles = map.tiles.map((row, y) => [...row].map((c, x) => chebyshev([x, y], [cx, cy]) > radius ? "#" : c).join(""));
+		byRadius.set(radius, out = {
+			...map,
+			tiles
+		});
+	}
+	return out;
 }
 /** The map's pickup pads with the ids the match uses (1-based, in map order), as sent in hello. */
 function pickupPads(map) {
@@ -528,6 +571,251 @@ function rngInt(rng, n) {
 		const v = rngNext(rng);
 		if (v < limit) return v % n;
 	}
+}
+// packages/engine/src/roundup.ts
+/**
+* Scatters the bunnies in mirrored pairs, so both fighters start with the same meadow: golden
+* pairs first, then plain ones. An odd count puts one more, plain, on the centre, as far from one
+* spawn as from the other. None starts close enough to a spawn to be running already.
+*/
+function createRoundup(rules, map, fighters, rng) {
+	const b = rules.bunnies;
+	const mirror = mapSymmetry(map);
+	if (!mirror) throw new Error(`match: map ${map.name} isn't mirrored, so Roundup can't be fair`);
+	const free = [];
+	for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
+		const p = [x, y];
+		const q = mirror(p);
+		if (q[1] < y || q[1] === y && q[0] <= x || isWall(map, p)) continue;
+		free.push(p);
+	}
+	const spawns = map.spawns.slice(0, 2);
+	const bunnies = [];
+	for (let n = 0; n < Math.floor(b.count / 2); n++) {
+		const golden = n < b.golden.count / 2;
+		const kind = golden ? b.golden : b;
+		const open = free.filter((p) => spawns.every((s) => chebyshev(p, s) > kind.flee_radius));
+		if (open.length === 0) throw new Error(`match: map ${map.name} has no room for ${b.count} bunnies`);
+		const p = open[rngInt(rng, open.length)];
+		free.splice(free.indexOf(p), 1);
+		const next_hop = rngInt(rng, kind.idle_hop_every);
+		for (const pos of [p, mirror(p)]) bunnies.push({
+			id: bunnies.length + 1,
+			pos: [pos[0], pos[1]],
+			golden,
+			next_hop
+		});
+	}
+	if (b.count % 2 === 1) {
+		const [x, y] = mapCenter(map);
+		if (isWall(map, [x, y]) || !eq(mirror([x, y]), [x, y])) throw new Error(`match: map ${map.name} has no centre tile for an odd bunny`);
+		const next_hop = rngInt(rng, b.idle_hop_every);
+		bunnies.push({
+			id: bunnies.length + 1,
+			pos: [x, y],
+			golden: false,
+			next_hop
+		});
+	}
+	return {
+		bunnies,
+		scores: Object.fromEntries(fighters.map((f) => [f.id, {
+			points: 0,
+			at: 0
+		}]))
+	};
+}
+function kindRules(rules, bunny) {
+	return bunny.golden ? rules.bunnies.golden : rules.bunnies;
+}
+/**
+* After movement: the first fighter to enter a bunny's tile this tick (by a step, or any tile
+* along a dash) catches it. `entered` is in order, and two can't enter one tile at once (both
+* bounce), so there is always a first. A dash that catches several scores a bonus for each after
+* the first (a step only ever catches one).
+*/
+function roundupCatches(state, tick, events, entered) {
+	if (entered.length === 0) return;
+	const ru = state.roundup;
+	const catches = /* @__PURE__ */ new Map();
+	ru.bunnies = ru.bunnies.filter((bunny) => {
+		const fighter = entered.find((e) => eq(e.pos, bunny.pos))?.fighter;
+		if (fighter === void 0) return true;
+		const points = kindRules(state.rules, bunny).points;
+		const score = ru.scores[fighter];
+		score.points += points;
+		score.at = tick;
+		catches.set(fighter, (catches.get(fighter) ?? 0) + 1);
+		events.push({
+			kind: "caught",
+			fighter,
+			bunny: bunny.id,
+			pos: [bunny.pos[0], bunny.pos[1]],
+			golden: bunny.golden,
+			points
+		});
+		return false;
+	});
+	for (const f of state.fighters) {
+		const n = catches.get(f.id) ?? 0;
+		const points = (n - 1) * state.rules.bunnies.dash_bonus;
+		if (n < 2 || points === 0) continue;
+		ru.scores[f.id].points += points;
+		events.push({
+			kind: "combo",
+			fighter: f.id,
+			bunnies: n,
+			points
+		});
+	}
+}
+/** The open tile nearest `from` that isn't taken, by straight-line distance; ties on the RNG. */
+function nearestFree(state, from, taken) {
+	let best = [];
+	let bestSq = Infinity;
+	for (let y = 0; y < state.map.height; y++) for (let x = 0; x < state.map.width; x++) {
+		const p = [x, y];
+		const sq = (x - from[0]) ** 2 + (y - from[1]) ** 2;
+		if (sq > bestSq || isWall(state.map, p) || taken.has(key(p))) continue;
+		if (sq < bestSq) best = [];
+		bestSq = sq;
+		best.push(p);
+	}
+	return best.length === 1 ? best[0] : best[rngInt(state.rng, best.length)];
+}
+/**
+* The hedge has just closed in to the zone's radius: the ring outside it is wall from now on, and
+* whoever stood there is nudged inside, to the nearest free tile. Fighters go first and catch a
+* bunny on the tile they land on, as they would by stepping there. Nobody is hurt.
+*/
+function closeHedge(state, tick, events) {
+	const center = mapCenter(state.map);
+	const radius = state.zone.radius;
+	state.map = hedgedMap(state.map, radius);
+	const outside = (p) => chebyshev(p, center) > radius;
+	const fighters = state.fighters.filter((f) => f.alive);
+	const taken = new Set(fighters.map((f) => key(f.pos)));
+	const entered = [];
+	for (const f of fighters) {
+		if (!outside(f.pos)) continue;
+		f.pos = nearestFree(state, f.pos, taken);
+		taken.add(key(f.pos));
+		entered.push({
+			fighter: f.id,
+			pos: [f.pos[0], f.pos[1]]
+		});
+	}
+	roundupCatches(state, tick, events, entered);
+	const ru = state.roundup;
+	for (const b of ru.bunnies) if (!outside(b.pos)) taken.add(key(b.pos));
+	for (const b of ru.bunnies) {
+		if (!outside(b.pos)) continue;
+		b.pos = nearestFree(state, b.pos, taken);
+		taken.add(key(b.pos));
+	}
+}
+/** Tiles a bunny may hop to from where it sits, in direction order, then staying put. */
+function hopOptions(state, bunny, taken) {
+	const out = [];
+	for (const d of DIRS$2) {
+		if (stepBlocked(state.map, bunny.pos, d)) continue;
+		const to = add(bunny.pos, DIR_VEC[d]);
+		if (!taken.has(key(to))) out.push(to);
+	}
+	out.push([bunny.pos[0], bunny.pos[1]]);
+	return out;
+}
+/** Distance from `p` to the nearest fighter: Chebyshev first, squared straight-line to break ties. */
+function safety(fighters, p) {
+	let cheb = Infinity;
+	let sq = Infinity;
+	for (const f of fighters) {
+		cheb = Math.min(cheb, chebyshev(p, f.pos));
+		const dx = p[0] - f.pos[0];
+		const dy = p[1] - f.pos[1];
+		sq = Math.min(sq, dx * dx + dy * dy);
+	}
+	return [cheb, sq];
+}
+/** Whether a fighter is within the bunny's flee radius, so it runs instead of idling. */
+function running(state, bunny, fighters) {
+	return safety(fighters, bunny.pos)[0] <= kindRules(state.rules, bunny).flee_radius;
+}
+/**
+* Where a bunny hops: running, to the option that leaves it farthest from the nearest fighter;
+* idle, anywhere. Both choices draw on the seeded RNG
+* (fleeing only to break a tie), so neither side of a mirrored meadow is favoured.
+*/
+function bunnyHop(state, bunny, taken, fighters, run) {
+	const options = hopOptions(state, bunny, taken);
+	if (!run) return options[rngInt(state.rng, options.length)];
+	let best = [];
+	let bestScore = [-1, -1];
+	for (const o of options) {
+		const s = safety(fighters, o);
+		if (s[0] > bestScore[0] || s[0] === bestScore[0] && s[1] > bestScore[1]) {
+			best = [o];
+			bestScore = s;
+		} else if (s[0] === bestScore[0] && s[1] === bestScore[1]) best.push(o);
+	}
+	return best.length === 1 ? best[0] : best[rngInt(state.rng, best.length)];
+}
+/**
+* After the catches: bunnies whose time has come hop, in id order, so each sees where the ones
+* before it landed. A fighter coming near startles an idle one: it hops within `hop_every` ticks
+* however long it would have sat there, and keeps that pace until it hops with no fighter near.
+*/
+function roundupHops(state, tick) {
+	const ru = state.roundup;
+	const taken = /* @__PURE__ */ new Set([...state.fighters.map((f) => key(f.pos)), ...ru.bunnies.map((b) => key(b.pos))]);
+	const fighters = state.fighters.filter((f) => f.alive);
+	for (const bunny of ru.bunnies) {
+		const kind = kindRules(state.rules, bunny);
+		const run = running(state, bunny, fighters);
+		if (run) bunny.next_hop = Math.min(bunny.next_hop, tick + kind.hop_every);
+		if (tick < bunny.next_hop) continue;
+		const to = bunnyHop(state, bunny, taken, fighters, run);
+		taken.delete(key(bunny.pos));
+		taken.add(key(to));
+		bunny.pos = to;
+		bunny.next_hop = tick + (run ? kind.hop_every : kind.idle_hop_every);
+	}
+}
+/** Roundup's ending, once every bunny is caught or time runs out: more points, then the earlier to reach them. */
+function roundupResult(state, tick) {
+	const scores = state.fighters.map((f) => ({
+		id: f.id,
+		...state.roundup.scores[f.id]
+	}));
+	scores.sort((a, b) => b.points - a.points || a.at - b.at);
+	const [first, second] = scores;
+	if (first.points !== second.points) return {
+		winner: first.id,
+		reason: "points",
+		final_tick: tick
+	};
+	if (first.at !== second.at) return {
+		winner: first.id,
+		reason: "points_first",
+		final_tick: tick
+	};
+	return {
+		winner: null,
+		reason: "points_draw",
+		final_tick: tick
+	};
+}
+function roundupObservation(state) {
+	const ru = state.roundup;
+	return {
+		bunnies: ru.bunnies.map((b) => ({
+			id: b.id,
+			pos: [b.pos[0], b.pos[1]],
+			golden: b.golden,
+			hops_in: Math.max(0, b.next_hop - state.tick)
+		})),
+		scores: Object.fromEntries(Object.entries(ru.scores).map(([id, s]) => [id, s.points]))
+	};
 }
 // packages/engine/src/util.ts
 function idiv(a, b) {
@@ -620,7 +908,7 @@ function createMatch(rules, map, seed) {
 		};
 	});
 	for (const p of map.pickups) if (!rules.pickups?.[p.kind]) throw new Error(`match: map ${map.name} places a ${p.kind} pickup the rules don't define`);
-	return {
+	const state = {
 		rules,
 		map,
 		seed,
@@ -642,33 +930,50 @@ function createMatch(rules, map, seed) {
 		events: [],
 		result: null
 	};
+	if (rules.bunnies) state.roundup = createRoundup(rules, map, fighters, rng);
+	return state;
 }
 /** Safe-zone Chebyshev radius in effect after phase 6 of `tick`. */
 function zoneRadiusAt(rules, map, tick) {
 	const z = rules.zone;
 	const [cx, cy] = mapCenter(map);
 	const full = Math.max(cx, map.width - 1 - cx, cy, map.height - 1 - cy);
-	if (tick < z.start_tick) return full;
+	if (!z || tick < z.start_tick) return full;
 	const initial = idiv(Math.max(map.width, map.height) + 1, 2);
 	const shrinks = idiv(tick - z.start_tick, z.interval);
 	return Math.min(full, Math.max(z.min_radius, initial - z.step * shrinks));
 }
-/** The next tick after `tick` at which the radius changes, or null if it never does again. */
-function nextShrink(rules, map, tick) {
-	const now = zoneRadiusAt(rules, map, tick);
-	if (now <= rules.zone.min_radius) return null;
+/**
+* The next tick after `tick` at which the radius changes, or null if it never does again. Pass
+* `now`, the match's own radius, for Roundup: its hedge can be behind the schedule, and catches
+* up one ring at a time.
+*/
+function nextShrink(rules, map, tick, now = zoneRadiusAt(rules, map, tick)) {
+	const z = rules.zone;
+	if (!z) return null;
+	if (now <= z.min_radius) return null;
 	let t;
-	if (tick < rules.zone.start_tick) t = rules.zone.start_tick;
-	else t = rules.zone.start_tick + (idiv(tick - rules.zone.start_tick, rules.zone.interval) + 1) * rules.zone.interval;
+	if (tick < z.start_tick) t = z.start_tick;
+	else t = z.start_tick + (idiv(tick - z.start_tick, z.interval) + 1) * z.interval;
 	for (let i = 0; i < 100; i++) {
 		const r = zoneRadiusAt(rules, map, t);
 		if (r < now) return {
 			tick: t,
-			radius: r
+			radius: Math.max(r, now - z.step)
 		};
-		t += rules.zone.interval;
+		t += z.interval;
 	}
 	return null;
+}
+/**
+* The hedge's radius after phase 6 of the current tick. A ring that is due closes only if everyone
+* left fits inside it; if not, the hedge waits and tries again an interval later.
+*/
+function hedgeRadius(state) {
+	const now = state.zone.radius;
+	const next = nextShrink(state.rules, state.map, state.tick - 1, now);
+	if (next?.tick !== state.tick) return now;
+	return [...hedgedMap(state.map, next.radius).tiles.join("")].filter((c) => c === ".").length >= state.roundup.bunnies.length + aliveFighters(state).length ? next.radius : now;
 }
 function inZone(state, pos) {
 	return chebyshev(pos, state.zone.center) <= state.zone.radius;
@@ -689,8 +994,9 @@ function checkEnd(state, resolvedTick) {
 		reason: "all_dead",
 		final_tick: resolvedTick
 	};
-	if (resolvedTick + 1 >= state.rules.max_ticks) return timeoutResult(state, alive, resolvedTick);
-	return null;
+	const timeUp = resolvedTick + 1 >= state.rules.max_ticks;
+	if (state.roundup) return timeUp || state.roundup.bunnies.length === 0 ? roundupResult(state, resolvedTick) : null;
+	return timeUp ? timeoutResult(state, alive, resolvedTick) : null;
 }
 function timeoutResult(state, alive, tick) {
 	const max = state.rules.stats.max_hp;
@@ -877,7 +1183,9 @@ function visibleEvents(state, viewer) {
 		switch (e.kind) {
 			case "rejected": return e.fighter === viewer.id;
 			case "zone_shrink":
-			case "shout": return true;
+			case "shout":
+			case "caught":
+			case "combo": return true;
 			case "pickup_spawn": return canSee(state, viewer, e.pos);
 			case "hit":
 			case "knockback":
@@ -923,8 +1231,8 @@ function observe(state, id) {
 		attack: p.attack,
 		bounces_left: p.bounces_left
 	}));
-	const ns = nextShrink(rules, state.map, state.tick - 1);
-	const announced = ns && ns.tick - state.tick < rules.zone.warning_ticks ? ns : null;
+	const ns = nextShrink(rules, state.map, state.tick - 1, state.roundup ? state.zone.radius : void 0);
+	const announced = ns && ns.tick - state.tick < (rules.zone?.warning_ticks ?? 0) ? ns : null;
 	return {
 		type: "observation",
 		tick: state.tick,
@@ -969,7 +1277,8 @@ function observe(state, id) {
 			projectiles: seenProjectiles,
 			areas: seenAreas
 		}),
-		events: visibleEvents(state, me)
+		events: visibleEvents(state, me),
+		...state.roundup ? { roundup: roundupObservation(state) } : {}
 	};
 }
 // packages/engine/src/rules.ts
@@ -1002,6 +1311,7 @@ function loadRules(raw) {
 			}
 		} else if (a.kind === "burst") {
 			assertInt(a.push, `attacks.${name}.push`);
+			if (!r.knockback) throw new Error(`rules: attacks.${name} needs a knockback block`);
 			if (a.range !== 1 || a.push < 1) throw new Error(`rules: attacks.${name} repulsor requires range 1 and push >= 1`);
 		} else {
 			assertInt(a.speed, `attacks.${name}.speed`);
@@ -1025,7 +1335,30 @@ function loadRules(raw) {
 		assertInt(r.shout.cooldown, "shout.cooldown");
 		if (r.shout.max_length < 1) throw new Error("rules: shout.max_length must be >= 1");
 	}
+	if (r.game !== void 0 && r.game !== "duel" && r.game !== "roundup") throw new Error(`rules: game '${String(r.game)}' is not a game this engine plays`);
+	if (r.game === "roundup" !== !!r.bunnies) throw new Error("rules: a roundup table has a bunnies block, and only a roundup table does");
+	if (r.bunnies) {
+		const b = r.bunnies;
+		assertInt(b.dash_bonus, "bunnies.dash_bonus");
+		if (r.zone && (r.zone.damage_base !== 0 || r.zone.damage_step !== 0)) throw new Error("rules: a roundup table's zone can't do damage");
+		for (const [path, k] of [["bunnies", b], ["bunnies.golden", b.golden]]) {
+			if (!k || k.hop_every < 1) throw new Error(`rules: ${path}.hop_every must be >= 1`);
+			if (!(k.idle_hop_every >= k.hop_every)) throw new Error(`rules: ${path}.idle_hop_every must be at least hop_every`);
+			if (k.points < 1) throw new Error(`rules: ${path}.points must be >= 1`);
+		}
+		if (!Number.isInteger(b.count) || b.count < 2) throw new Error("rules: bunnies.count must be a whole number >= 2");
+		if (b.golden.count < 0 || b.golden.count > b.count || b.golden.count % 2 !== 0) throw new Error("rules: bunnies.golden.count must be even and at most bunnies.count");
+	}
 	return r;
+}
+/** `rules` as a Duel table, for code that only ever plays Duel (guides, the tutorial). */
+function duelRules(rules) {
+	if (rulesGame(rules) !== "duel" || !rules.zone || !rules.knockback) throw new Error("rules: expected a Duel table");
+	return rules;
+}
+/** The game a rules table plays. */
+function rulesGame(rules) {
+	return rules.game === "roundup" ? "roundup" : "duel";
 }
 function rulesHash(rules) {
 	return hashValue(rules);
@@ -1197,15 +1530,18 @@ function step(state, input) {
 		state,
 		tick: state.tick,
 		events: [],
-		turns: /* @__PURE__ */ new Map()
+		turns: /* @__PURE__ */ new Map(),
+		entered: []
 	};
 	phase1Validate(ctx, input);
 	takePadsUnderfoot(ctx);
 	phase2Dashes(ctx);
 	phase3Movement(ctx);
 	takePadsUnderfoot(ctx);
+	if (state.roundup) roundupCatches(state, ctx.tick, ctx.events, ctx.entered);
 	phase5Attacks(ctx);
 	phase6Zone(ctx);
+	if (state.roundup) roundupHops(state, ctx.tick);
 	phase7Deaths(ctx);
 	phase8Timers(ctx);
 	state.events = ctx.events;
@@ -1293,6 +1629,13 @@ function resolveSimultaneous(movers, occupied) {
 	}
 	return ok;
 }
+function enter(ctx, f, to) {
+	f.pos = to;
+	if (ctx.state.roundup) ctx.entered.push({
+		fighter: f.id,
+		pos: [to[0], to[1]]
+	});
+}
 function occupancy(state) {
 	return new Map(alive(state).map((f) => [key(f.pos), f.id]));
 }
@@ -1330,7 +1673,7 @@ function phase2Dashes(ctx) {
 				continue;
 			}
 			const f = state.fighters.find((x) => x.id === m.id);
-			f.pos = m.to;
+			enter(ctx, f, m.to);
 			const pad = stockedPad(state, m.to);
 			if (pad) {
 				pad.available = false;
@@ -1386,8 +1729,7 @@ function phase3Movement(ctx) {
 	const ok = resolveSimultaneous(movers, occupancy(state));
 	for (const m of movers) {
 		if (!ok.has(m.id)) continue;
-		const f = state.fighters.find((x) => x.id === m.id);
-		f.pos = m.to;
+		enter(ctx, state.fighters.find((x) => x.id === m.id), m.to);
 	}
 }
 /**
@@ -1700,8 +2042,9 @@ function projectileHit(ctx, p, t, ricochet = false) {
 function phase6Zone(ctx) {
 	const { state } = ctx;
 	const rules = state.rules;
+	const z = rules.zone;
+	if (!z) return;
 	for (const f of alive(state)) if (!inZone(state, f.pos)) {
-		const z = rules.zone;
 		const amount = z.damage_base + z.damage_step * idiv(f.ticks_outside, z.damage_step_ticks);
 		f.ticks_outside += 1;
 		const d = damage(ctx, f, amount, null).damage;
@@ -1711,13 +2054,14 @@ function phase6Zone(ctx) {
 			damage: d
 		});
 	} else f.ticks_outside = 0;
-	const r = zoneRadiusAt(rules, state.map, ctx.tick);
+	const r = state.roundup ? hedgeRadius(state) : zoneRadiusAt(rules, state.map, ctx.tick);
 	if (r !== state.zone.radius) {
 		state.zone.radius = r;
 		ctx.events.push({
 			kind: "zone_shrink",
 			radius: r
 		});
+		if (state.roundup) closeHedge(state, ctx.tick, ctx.events);
 	}
 }
 function phase7Deaths(ctx) {
@@ -1768,7 +2112,7 @@ function phase8Timers(ctx) {
 	state.tick += 1;
 }
 // packages/engine/src/replay.ts
-var ENGINE_VERSION = "0.24.0";
+var ENGINE_VERSION = "0.25.0";
 function makeHeader(rules, map, seed, bots) {
 	return {
 		type: "header",
@@ -1811,7 +2155,7 @@ function stateHash(state) {
 }
 function checkCompatible(header) {
 	if (header.replay_format !== void 0 && header.replay_format !== 1) throw new Error(`replay: unsupported format ${header.replay_format}`);
-	if (header.engine !== "0.24.0") throw new Error(`replay: recorded with engine ${header.engine}, this is ${ENGINE_VERSION}`);
+	if (header.engine !== "0.25.0") throw new Error(`replay: recorded with engine ${header.engine}, this is ${ENGINE_VERSION}`);
 	const rules = loadRules(header.rules);
 	if (rulesHash(rules) !== header.rules_hash) throw new Error("replay: rules hash mismatch");
 	return {
@@ -1944,7 +2288,13 @@ function newStats(state, bots = []) {
 				server_idles: {},
 				timing: null,
 				disconnects: 0,
-				disqualified: false
+				disqualified: false,
+				...state.roundup ? { roundup: {
+					points: 0,
+					bunnies: 0,
+					golden: 0,
+					bonus: 0
+				} } : {}
 			};
 		})
 	};
@@ -2046,6 +2396,16 @@ function stepWithStats(stats, state, turns) {
 		case "rejected": {
 			const f = fighter(e.fighter);
 			if (f) bump(f.rejected, e.reason);
+			break;
+		}
+		case "caught": {
+			const r = fighter(e.fighter)?.roundup;
+			if (r) r.points += e.points, r.bunnies += 1, r.golden += e.golden ? 1 : 0;
+			break;
+		}
+		case "combo": {
+			const r = fighter(e.fighter)?.roundup;
+			if (r) r.points += e.points, r.bonus += e.points;
 			break;
 		}
 	}
@@ -3480,7 +3840,7 @@ var Doc = class {
 	}
 };
 // node_modules/zod/v4/core/versions.js
-var version$1 = {
+var version$2 = {
 	major: 4,
 	minor: 6,
 	patch: 7
@@ -3491,7 +3851,7 @@ var $ZodType = /*@__PURE__*/ $constructor("$ZodType", (inst, def) => {
 	inst ?? (inst = {});
 	inst._zod.def = def;
 	inst._zod.bag = inst._zod.bag || {};
-	inst._zod.version = version$1;
+	inst._zod.version = version$2;
 	const defChecks = inst._zod.def.checks;
 	const checks = inst._zod.traits.has("$ZodCheck") ? [inst, ...defChecks ?? []] : defChecks?.length ? [...defChecks] : [];
 	for (const ch of checks) for (const fn of ch._zod.onattach) fn(inst);
@@ -7933,7 +8293,13 @@ var Fighter = object({
 	server_idles: counts("ticks the server played as idle for this fighter, by reason (timeout, malformed_json, disconnected…)"),
 	timing: Timing.nullable().describe("reply times; null when nothing was timed (the simulator doesn't time replies)"),
 	disconnects: int.describe("contiguous runs of recorded disconnected idle turns for this fighter, not socket-close events"),
-	disqualified: boolean().describe("the match ended because this fighter failed too many ticks in a row")
+	disqualified: boolean().describe("the match ended because this fighter failed too many ticks in a row"),
+	roundup: object({
+		points: int,
+		bunnies: int.describe("bunnies caught, golden ones included"),
+		golden: int.describe("golden bunnies caught"),
+		bonus: int.describe("points, among `points`, from catching several bunnies in one dash")
+	}).strict().optional().describe("Roundup only: what it caught")
 }).strict();
 var MatchStats = object({
 	stats_version: int.describe("bumped whenever a field changes meaning"),
@@ -8017,8 +8383,8 @@ function observationSchema(strict = false) {
 	});
 	const Zone = o({
 		center: Tile,
-		radius: int.describe("Chebyshev radius of the safe square; outside it you take zone damage"),
-		next_radius: int.nullable().describe("radius after the next shrink; null unless a shrink is within 20 ticks"),
+		radius: int.describe("Chebyshev radius of the safe square; outside it you take zone damage. In Roundup the hedge has grown over everything outside it, so those tiles are wall"),
+		next_radius: int.nullable().describe("radius after the next shrink; null unless a shrink is within 20 ticks. Roundup's hedge waits another interval if everyone left wouldn't fit inside"),
 		shrinks_in: int.nullable().describe("ticks until the next shrink; null unless within 20 ticks")
 	});
 	const ev = (kind, shape) => o({
@@ -8118,7 +8484,7 @@ function observationSchema(strict = false) {
 			damage: int.describe("hp removed by standing outside the safe zone this tick")
 		}),
 		ev("death", { fighter: int }),
-		ev("zone_shrink", { radius: int }),
+		ev("zone_shrink", { radius: int.describe("the new radius; in Roundup, the hedge closes in to it") }),
 		ev("pickup", {
 			fighter: int,
 			pad: int,
@@ -8133,6 +8499,18 @@ function observationSchema(strict = false) {
 		ev("buff_end", {
 			fighter: int,
 			buff: string()
+		}),
+		ev("caught", {
+			fighter: int,
+			bunny: int,
+			pos: Tile,
+			golden: boolean(),
+			points: int.describe("points the catch scored")
+		}),
+		ev("combo", {
+			fighter: int,
+			bunnies: int.describe("how many bunnies its dash caught"),
+			points: int.describe("the bonus, on top of the points each `caught` event gives")
 		}),
 		ev("shout", {
 			fighter: int,
@@ -8175,15 +8553,25 @@ function observationSchema(strict = false) {
 			damage: int.describe("base damage, before the attacker's power buff"),
 			source: _enum(["projectile", "area"])
 		})).describe("every tile each visible opponent projectile and area will hit, and on which tick, in tick order. Attacks fire the tick they are sent, so one sent this tick appears next tick. Paths stop at walls but ignore fighters"),
-		events: array(Event).describe("what happened to or near you last tick, in resolution order")
+		events: array(Event).describe("what happened to or near you last tick, in resolution order"),
+		roundup: o({
+			bunnies: array(o({
+				id: int,
+				pos: Tile,
+				golden: boolean().describe("a golden bunny, worth more points"),
+				hops_in: int.describe("ticks until it next hops; 0 = it hops as the tick you reply to resolves, after your move. High for an idle bunny, and cut short when a bot comes within its flee radius")
+			})).describe("every bunny still uncaught: the whole meadow is in view"),
+			scores: record(string(), int).describe("points so far, by fighter id")
+		}).optional().describe("Roundup only (hello.game is \"roundup\"): the bunnies and the score")
 	});
 }
 observationSchema();
 // packages/protocol/src/index.ts
 /** Bumped whenever a bot-facing message changes shape. 0.2 introduced the `turn` message; 0.3 made
 *  `queue` just a version and removed availability and challenges; 0.4 added `shout`;
-*  0.5 added the ladder's `server_draining` notice; 0.6 added optional ladder IDs; 0.7 added `quota_exceeded`'s quota fields. */
-var PROTOCOL_VERSION = "0.8";
+*  0.5 added the ladder's `server_draining` notice; 0.6 added optional ladder IDs; 0.7 added `quota_exceeded`'s quota fields;
+*  0.8 added `hello.engine_version`; 0.9 added `hello.game` and Roundup's observation fields. */
+var PROTOCOL_VERSION = "0.9";
 var Dir = _enum([
 	"N",
 	"NE",
@@ -8275,13 +8663,14 @@ object({
 });
 object({
 	type: literal("hello"),
-	protocol_version: literal("0.8"),
+	protocol_version: literal("0.9"),
 	match_id: string(),
 	bot_id: number().int(),
 	opponent: object({
 		bot_id: number().int(),
 		name: string()
 	}),
+	game: _enum(["duel", "roundup"]).describe("the game this match plays; a bot written for one game checks this first"),
 	rules: record(string(), unknown()),
 	map: array(string()),
 	map_name: string(),
@@ -10224,7 +10613,7 @@ function cleanShout(text) {
 * that doesn't match). The downloadable simulator and the Python package carry it, so a player
 * can tell whether their copy is the one the ladder runs (GET /api versions.release).
 */
-var RELEASE = "0.101.5";
+var RELEASE = "0.102.0";
 // packages/sim/src/match.ts
 /** No usable reply before the deadline. */
 function timeoutOutcome() {
@@ -10340,13 +10729,14 @@ var MatchCore = class {
 		const { limits } = this.opts;
 		return {
 			type: "hello",
-			protocol_version: "0.8",
+			protocol_version: "0.9",
 			match_id: this.opts.matchId,
 			bot_id: fighterId,
 			opponent: {
 				bot_id: opp.fighterId,
 				name: opp.name
 			},
+			game: rulesGame(this.opts.rules),
 			rules: this.opts.rules,
 			map: this.opts.map.tiles,
 			map_name: this.opts.map.name,
@@ -10576,6 +10966,61 @@ var rules_default = {
 		"max_message_bytes": 4096
 	}
 };
+var roundup_default = {
+	version: "0.1.0",
+	game: "roundup",
+	ticks_per_second: 10,
+	max_ticks: 600,
+	stats: {
+		"max_hp": 100,
+		"move_cooldown": 2,
+		"sight_radius": 20,
+		"armor": 0
+	},
+	attacks: {},
+	dash: {
+		"distance": 3,
+		"cooldown": 12,
+		"recovery": 1
+	},
+	zone: {
+		"start_tick": 40,
+		"interval": 30,
+		"step": 1,
+		"min_radius": 3,
+		"warning_ticks": 20,
+		"damage_base": 0,
+		"damage_step": 0,
+		"damage_step_ticks": 20
+	},
+	bunnies: {
+		"count": 99,
+		"dash_bonus": 2,
+		"points": 1,
+		"hop_every": 2,
+		"idle_hop_every": 20,
+		"flee_radius": 3,
+		"golden": {
+			"count": 10,
+			"points": 5,
+			"hop_every": 2,
+			"idle_hop_every": 20,
+			"flee_radius": 4
+		}
+	},
+	shout: {
+		"max_length": 40,
+		"cooldown": 10
+	},
+	limits: {
+		"startup_ms": 1e4,
+		"tick_ms": 1e3,
+		"match_budget_ms": 3e5,
+		"max_consecutive_failures": 10,
+		"reconnect_grace_ms": 1e4,
+		"max_message_bytes": 4096
+	}
+};
 var arena_21_default = {
 	name: "arena-21",
 	tiles: [
@@ -10711,14 +11156,98 @@ var pillars_21_default = {
 		}
 	]
 };
+var meadow_21_default = {
+	name: "meadow-21",
+	tiles: [
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		"....................."
+	],
+	spawns: [[3, 10], [17, 10]],
+	pickups: []
+};
+var orchard_21_default = {
+	name: "orchard-21",
+	tiles: [
+		".....................",
+		".....................",
+		".....................",
+		"...#...#.....#...#...",
+		".....................",
+		".....................",
+		".#...#...#.#...#...#.",
+		".....................",
+		".....................",
+		".......#.....#.......",
+		".....................",
+		".......#.....#.......",
+		".....................",
+		".....................",
+		".#...#...#.#...#...#.",
+		".....................",
+		".....................",
+		"...#...#.....#...#...",
+		".....................",
+		".....................",
+		"....................."
+	],
+	spawns: [[3, 10], [17, 10]],
+	pickups: []
+};
+var thicket_21_default = {
+	name: "thicket-21",
+	tiles: [
+		".....................",
+		".....................",
+		".....................",
+		"...###...###...###...",
+		"...#.............#...",
+		"...#.............#...",
+		"......##.....##......",
+		"......#.......#......",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		".....................",
+		"......#.......#......",
+		"......##.....##......",
+		"...#.............#...",
+		"...#.............#...",
+		"...###...###...###...",
+		".....................",
+		".....................",
+		"....................."
+	],
+	spawns: [[3, 10], [17, 10]],
+	pickups: []
+};
 // bots/ts-starter/strategy.ts
 /** How close the bot likes to fight: a choice of strategy, not a rule of the game. */
 var FIGHTING_RANGE = 5;
 /** Ticks spent heading for each corner of the patrol while searching, and how far it is from the centre. */
 var PATROL_TICKS = 30;
 var PATROL_RADIUS = 2;
-var dist = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
-var same = (a, b) => a[0] === b[0] && a[1] === b[1];
+var dist$1 = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+var same$1 = (a, b) => a[0] === b[0] && a[1] === b[1];
 /**
 * The step toward `goal` that ends closest to it. `observation.moves` lists every step the
 * engine would accept right now (no walls, no corner cutting, nobody in the way, move off
@@ -10727,7 +11256,7 @@ var same = (a, b) => a[0] === b[0] && a[1] === b[1];
 function stepToward(obs, goal) {
 	let best = null;
 	for (const m of obs.moves) {
-		const score = dist(m.tile, goal) * 1e3 + (m.tile[0] - goal[0]) ** 2 + (m.tile[1] - goal[1]) ** 2;
+		const score = dist$1(m.tile, goal) * 1e3 + (m.tile[0] - goal[0]) ** 2 + (m.tile[1] - goal[1]) ** 2;
 		if (!best || score < best.score) best = {
 			dir: m.dir,
 			score
@@ -10741,12 +11270,12 @@ function stepToward(obs, goal) {
 * projectile and area will hit, and on which tick, so there's no geometry to do.
 */
 function hitIn(obs, p, first, last) {
-	return obs.danger.some((d) => same(d.tile, p) && d.tick - obs.tick >= first && d.tick - obs.tick <= last);
+	return obs.danger.some((d) => same$1(d.tile, p) && d.tick - obs.tick >= first && d.tick - obs.tick <= last);
 }
 /** Inside the zone, and inside the next one too once a shrink is announced: outside it hurts every tick. */
 function inSafeZone(obs, p) {
 	const radius = obs.zone.shrinks_in === null ? obs.zone.radius : obs.zone.next_radius;
-	return dist(p, obs.zone.center) <= radius;
+	return dist$1(p, obs.zone.center) <= radius;
 }
 /** Get off a tile that's about to be hit: step somewhere safe, or dash (invulnerable on its tick). */
 function dodge(obs) {
@@ -10783,8 +11312,8 @@ function movement(obs, match) {
 	}
 	const enemy = obs.enemies[0];
 	const heal = match.rules.pickups?.health?.amount ?? 0;
-	const pickup = obs.pickups.filter((p) => p.ready_in === 0 && inSafeZone(obs, p.pos) && !(p.kind === "health" && me.hp > me.max_hp - heal / 2)).filter((p) => !enemy || dist(enemy.pos, p.pos) > dist(me.pos, p.pos)).sort((a, b) => dist(me.pos, a.pos) - dist(me.pos, b.pos))[0];
-	if (pickup && dist(me.pos, pickup.pos) <= (enemy ? 2 : 6)) {
+	const pickup = obs.pickups.filter((p) => p.ready_in === 0 && inSafeZone(obs, p.pos) && !(p.kind === "health" && me.hp > me.max_hp - heal / 2)).filter((p) => !enemy || dist$1(enemy.pos, p.pos) > dist$1(me.pos, p.pos)).sort((a, b) => dist$1(me.pos, a.pos) - dist$1(me.pos, b.pos))[0];
+	if (pickup && dist$1(me.pos, pickup.pos) <= (enemy ? 2 : 6)) {
 		const d = stepToward(obs, pickup.pos);
 		if (d) return { move: d };
 	}
@@ -10792,7 +11321,7 @@ function movement(obs, match) {
 		const d = stepToward(obs, searchGoal(obs));
 		return d ? { move: d } : {};
 	}
-	if (dist(me.pos, enemy.pos) > FIGHTING_RANGE) {
+	if (dist$1(me.pos, enemy.pos) > FIGHTING_RANGE) {
 		const d = stepToward(obs, enemy.pos);
 		if (d) return { move: d };
 	}
@@ -10808,9 +11337,9 @@ function attack(obs, match, from) {
 	const enemy = obs.enemies[0];
 	if (!enemy) return void 0;
 	const ready = (name) => obs.self.cooldowns[name] === 0;
-	const distance = dist(from, enemy.pos);
+	const distance = dist$1(from, enemy.pos);
 	if (distance === 1 && ready("repulsor")) return { name: "repulsor" };
-	const still = same(from, obs.self.pos);
+	const still = same$1(from, obs.self.pos);
 	const range = match.rules.attacks.frostburst.range;
 	if (still && enemy.dash_cooldown > 0 && distance <= range && ready("frostburst") && !enemy.slow_ticks_left) return {
 		name: "frostburst",
@@ -10821,7 +11350,7 @@ function attack(obs, match, from) {
 		target: enemy.pos
 	};
 }
-function decide(obs, match) {
+function decide$1(obs, match) {
 	if (obs.self.state !== "idle") return {};
 	const turn = movement(obs, match);
 	const fire = attack(obs, match, endTile(obs, turn));
@@ -10829,6 +11358,48 @@ function decide(obs, match) {
 		...turn,
 		attack: fire
 	} : turn;
+}
+// bots/roundup-ts-starter/strategy.ts
+/** How many tiles closer a golden bunny seems: a choice of strategy, not a rule of the game. */
+var GOLDEN_PULL = 4;
+var STEP = {
+	N: [0, -1],
+	NE: [1, -1],
+	E: [1, 0],
+	SE: [1, 1],
+	S: [0, 1],
+	SW: [-1, 1],
+	W: [-1, 0],
+	NW: [-1, -1]
+};
+var dist = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+var same = (a, b) => a[0] === b[0] && a[1] === b[1];
+/** Does a dash from `from` pass through (or land on) tile `p`? It covers `distance` tiles in a line. */
+function dashCrosses(from, dir, distance, p) {
+	const [dx, dy] = STEP[dir];
+	for (let k = 1; k <= distance; k++) if (same([from[0] + dx * k, from[1] + dy * k], p)) return true;
+	return false;
+}
+function decide(obs, _match) {
+	if (!obs.roundup || obs.self.state !== "idle") return {};
+	const bunnies = [...obs.roundup.bunnies].sort((a, b) => Number(b.golden) - Number(a.golden));
+	if (bunnies.length === 0) return {};
+	for (const b of bunnies) for (const d of obs.dashes) if (dashCrosses(obs.self.pos, d.dir, d.distance, b.pos)) return { dash: d.dir };
+	const wait = (Math.floor(obs.tick / 5) + obs.self.id) % 2 === 0;
+	const next = (a, b) => dist(a, b) === 1;
+	const free = bunnies.filter((b) => !(wait && next(obs.self.pos, b.pos) && obs.enemies.some((e) => next(e.pos, b.pos))));
+	if (free.length === 0) return {};
+	const score = (b) => dist(obs.self.pos, b.pos) - (b.golden ? GOLDEN_PULL : 0);
+	const target = free.reduce((best, b) => score(b) < score(best) ? b : best);
+	let best = null;
+	for (const m of obs.moves) {
+		const d = dist(m.tile, target.pos);
+		if (!best || d < best.d) best = {
+			dir: m.dir,
+			d
+		};
+	}
+	return best ? { move: best.dir } : {};
 }
 // bots/lib/client.ts
 var DIRS$1 = [
@@ -10895,14 +11466,44 @@ var random = {
 	}
 };
 // packages/sim/src/shipped.ts
-var SHIPPED_RULES = loadRules(rules_default);
+var SHIPPED_RULES = duelRules(loadRules(rules_default));
 /** By name, in the ladder's order (it picks `maps[seed % maps.length]`). */
 var SHIPPED_MAPS = [
 	arena_21_default,
 	columns_21_default,
 	pillars_21_default
 ].map((m) => loadMap(m)).sort((a, b) => a.name < b.name ? -1 : 1);
-/** Public practice opponents: the starter and the deliberately weak Random baseline. */
+var ROUNDUP_RULES = loadRules(roundup_default);
+/** Roundup's meadows, by name, in the ladder's order. */
+var ROUNDUP_MAPS = [
+	meadow_21_default,
+	orchard_21_default,
+	thicket_21_default
+].map((m) => loadMap(m)).sort((a, b) => a.name < b.name ? -1 : 1);
+/**
+* The games a ladder can play. Each ladder plays one, named in its definition; a ladder that names
+* none plays Duel, so every ladder saved before games existed plays what it always did.
+*/
+var GAMES = {
+	duel: {
+		rules: SHIPPED_RULES,
+		maps: SHIPPED_MAPS
+	},
+	roundup: {
+		rules: ROUNDUP_RULES,
+		maps: ROUNDUP_MAPS
+	}
+};
+var GAME_NAMES = Object.keys(GAMES);
+var DEFAULT_GAME = "duel";
+/** A game by name, Duel when none is named. A name this release doesn't ship is an error. */
+function shippedGame(name) {
+	const key = name ?? "duel";
+	const game = Object.hasOwn(GAMES, key) ? GAMES[key] : void 0;
+	if (!game) throw new Error(`unknown game '${name}' (shipped: ${GAME_NAMES.join(", ")})`);
+	return game;
+}
+/** Public practice opponents: the starters and the deliberately weak Random baseline. */
 var HOUSE_BOTS = {
 	random: {
 		name: "random",
@@ -10915,6 +11516,23 @@ var HOUSE_BOTS = {
 	"ts-starter": {
 		name: "ts-starter",
 		version: "starter-17",
+		start(hello) {
+			const match = {
+				id: hello.match_id,
+				rules: hello.rules
+			};
+			return (obs) => {
+				try {
+					return decide$1(obs, match);
+				} catch {
+					return {};
+				}
+			};
+		}
+	},
+	"roundup-starter": {
+		name: "roundup-starter",
+		version: "roundup-starter-1",
 		start(hello) {
 			const match = {
 				id: hello.match_id,
@@ -11097,9 +11715,16 @@ function plain(v) {
 	return out;
 }
 // packages/sim/src/game.ts
+/** The game a shipped map belongs to: no two games share a map name. */
+function mapGame(name) {
+	for (const [game, g] of Object.entries(GAMES)) if (g.maps.some((m) => m.name === name)) return game;
+	return null;
+}
+/** A shipped map by name, from any game. */
 function shippedMap(name) {
-	const map = SHIPPED_MAPS.find((m) => m.name === name);
-	if (!map) throw new Error(`unknown map '${name}' (shipped: ${SHIPPED_MAPS.map((m) => m.name).join(", ")})`);
+	const all = Object.values(GAMES).flatMap((g) => g.maps);
+	const map = all.find((m) => m.name === name);
+	if (!map) throw new Error(`unknown map '${name}' (shipped: ${all.map((m) => m.name).join(", ")})`);
 	return map;
 }
 /**
@@ -11108,9 +11733,10 @@ function shippedMap(name) {
 */
 function setUpMatch(opts, hashes = true) {
 	const seed = opts.seed ?? 0;
-	const rules = opts.rules ?? SHIPPED_RULES;
-	const n = SHIPPED_MAPS.length;
-	const map = typeof opts.map === "object" ? opts.map : opts.map ? shippedMap(opts.map) : SHIPPED_MAPS[(seed % n + n) % n];
+	const game = shippedGame(opts.game ?? (typeof opts.map === "string" ? mapGame(opts.map) : null));
+	const rules = opts.rules ?? game.rules;
+	const n = game.maps.length;
+	const map = typeof opts.map === "object" ? opts.map : opts.map ? shippedMap(opts.map) : game.maps[(seed % n + n) % n];
 	const you = {
 		name: opts.name ?? "player",
 		version: opts.version ?? "sim"
@@ -11482,14 +12108,14 @@ function checkEncoder(replay, encoder, limit = 20) {
 var FORWARD_API_VERSION = 1;
 /** The hello's map as the engine's map: the shipped map of that name, or `map` for one of your own. */
 function helloMap(hello, map) {
-	const m = map ?? SHIPPED_MAPS.find((x) => x.name === hello.map_name);
+	const m = map ?? Object.values(GAMES).flatMap((g) => g.maps).find((x) => x.name === hello.map_name);
 	if (!m) throw new Error(`forward: map '${hello.map_name}' isn't one this simulator ships; pass the map object as well`);
 	if (m.tiles.length !== hello.map.length || m.tiles.some((row, y) => row !== hello.map[y])) throw new Error(`forward: the hello's map differs from this simulator's '${m.name}' (a newer release?); pass the map object as well`);
 	return m;
 }
 function helloRules(hello) {
 	const engine = hello.engine_version;
-	if (engine !== void 0 && engine !== "0.24.0") throw new Error(`forward: this match runs engine ${engine}, but this simulator has engine ${ENGINE_VERSION}; its steps would not be the ladder's. Install the ladder's simulator (GET /api → simulator)`);
+	if (engine !== void 0 && engine !== "0.25.0") throw new Error(`forward: this match runs engine ${engine}, but this simulator has engine ${ENGINE_VERSION}; its steps would not be the ladder's. Install the ladder's simulator (GET /api → simulator)`);
 	return loadRules(hello.rules);
 }
 /**
@@ -11605,6 +12231,20 @@ function fromObservation(hello, obs, assume = {}, map) {
 	for (const a of [...assume.areas ?? [], ...obs.areas]) areas.set(a.id, a);
 	state.areas = [...areas.values()].sort((a, b) => a.id - b.id).map((a) => areaState(rules, tick, a));
 	state.next_projectile_id = Math.max(0, ...state.projectiles.map((p) => p.id), ...state.areas.map((a) => a.id)) + 1;
+	if (state.roundup && obs.roundup) {
+		const ru = obs.roundup;
+		state.map = hedgedMap(state.map, state.zone.radius);
+		state.roundup.bunnies = ru.bunnies.map((b) => ({
+			id: b.id,
+			pos: [b.pos[0], b.pos[1]],
+			golden: b.golden,
+			next_hop: tick + b.hops_in
+		}));
+		state.roundup.scores = Object.fromEntries(state.fighters.map((f) => [f.id, {
+			points: ru.scores[f.id] ?? 0,
+			at: assume.scored_at?.[f.id] ?? 0
+		}]));
+	}
 	return state;
 }
 /** The forward model. Every function takes and returns plain data; only `step` changes its argument. */
@@ -12175,6 +12815,6 @@ var replayRuntime = {
 	cloneState,
 	helpers: replayHelpers
 };
-export { BASIC_ACTIONS, BASIC_ATTACKS, BASIC_CHANNELS, BASIC_DANGER_CODE_MAX, BASIC_FEATURES, BasicEncoder, Batch, ENGINE_VERSION, EXTERNAL, FORWARD_API_VERSION, Game, HOUSE_BOTS, MatchCore, PROTOCOL_VERSION, RELEASE, REPLAY_API_VERSION, SHIPPED_MAPS, SHIPPED_RULES, VectorBatch, basicAction, basicEncoder, basicTurn, botNames, botReplies, checkEncoder, cleanShout, decodeBasicGrid, encodeReplay, forward, frameOf, frameOutcome, gridLength, malformedOutcome, parseReplay, recordedOutcome, registerBot, registerEncoder, replayDataset, replayHelpers, replayRuntime, replayTrajectories, replyOutcome, resolveBot, resolveEncoder, rulesHash, setUpMatch, shippedMap, timeoutOutcome, trusted, verifyReplay };
+export { BASIC_ACTIONS, BASIC_ATTACKS, BASIC_CHANNELS, BASIC_DANGER_CODE_MAX, BASIC_FEATURES, BasicEncoder, Batch, DEFAULT_GAME, ENGINE_VERSION, EXTERNAL, FORWARD_API_VERSION, GAMES, GAME_NAMES, Game, HOUSE_BOTS, MatchCore, PROTOCOL_VERSION, RELEASE, REPLAY_API_VERSION, ROUNDUP_MAPS, ROUNDUP_RULES, SHIPPED_MAPS, SHIPPED_RULES, VectorBatch, basicAction, basicEncoder, basicTurn, botNames, botReplies, checkEncoder, cleanShout, decodeBasicGrid, encodeReplay, forward, frameOf, frameOutcome, gridLength, malformedOutcome, mapGame, parseReplay, recordedOutcome, registerBot, registerEncoder, replayDataset, replayHelpers, replayRuntime, replayTrajectories, replyOutcome, resolveBot, resolveEncoder, rulesHash, setUpMatch, shippedGame, shippedMap, timeoutOutcome, trusted, verifyReplay };
 
 //# sourceMappingURL=arena-sim.mjs.map

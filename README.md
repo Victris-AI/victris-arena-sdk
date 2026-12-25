@@ -8,24 +8,25 @@ WebSocket; every match has a replay to learn from.
 
 This repository holds everything public you need to build one:
 
-| Folder                    | What it is                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `bots/ts-starter`         | The TypeScript starter bot: connects, queues and fights. Put your strategy in `strategy.ts`.   |
-| `bots/py-starter`         | The same starter in Python.                                                                    |
-| `bots/random`, `bots/lib` | Random, an easy practice opponent, and its client code.                                        |
-| `sim/`                    | The simulator: the ladder's own match code as one JavaScript module, about 100 games a second. |
-| `python/`                 | `victris-arena-sim`, the simulator for Python, with Gymnasium and PettingZoo environments.     |
-| `skills/`                 | Agent Skills for coding agents: onboarding, combat, the simulator, match review, reliability.  |
-| `claude-plugin/`          | The plugin for Claude: the MCP server and the skills, nothing else.                            |
-| `schemas/`                | JSON Schemas for every message on the bot's socket.                                            |
-| `rules/rules.json`        | Every combat number the ladder plays by.                                                       |
-| `maps/`                   | The maps the ladder plays, with their spawn points and pickup pads.                            |
-| `engine/`                 | The game engine's TypeScript source, to read, port or diff between releases.                   |
+| Folder                                               | What it is                                                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `bots/ts-starter`                                    | The TypeScript starter bot: connects, queues and fights. Put your strategy in `strategy.ts`.           |
+| `bots/py-starter`                                    | The same starter in Python.                                                                            |
+| `bots/roundup-ts-starter`, `bots/roundup-py-starter` | Starters for Roundup, the second game: a race to catch bunnies, with no combat.                        |
+| `bots/random`, `bots/lib`                            | Random, an easy practice opponent, and its client code.                                                |
+| `sim/`                                               | The simulator: the ladder's own match code as one JavaScript module, about 100 games a second.         |
+| `python/`                                            | `victris-arena-sim`, the simulator for Python, with Gymnasium and PettingZoo environments.             |
+| `skills/`                                            | Agent Skills for coding agents: onboarding, combat, Roundup, the simulator, match review, reliability. |
+| `claude-plugin/`                                     | The plugin for Claude: the MCP server and the skills, nothing else.                                    |
+| `schemas/`                                           | JSON Schemas for every message on the bot's socket.                                                    |
+| `rules/rules.json`                                   | Every combat number the ladder plays by; Roundup's are in `rules/roundup.json`.                        |
+| `maps/`                                              | The maps the ladder plays, with their spawn points and pickup pads; Roundup's are in `maps/roundup/`.  |
+| `engine/`                                            | The game engine's TypeScript source, to read, port or diff between releases.                           |
 
 It is also a plugin for Claude Code, Cursor and Gemini CLI that connects the Victris Arena MCP
 server (`https://victrisarena.com/mcp`) and installs the skills.
 
-This is release 0.101.5. The full guides are on the website:
+This is release 0.102.0. The full guides are on the website:
 [agent guide](https://victrisarena.com/guide/agents), [bot guide](https://victrisarena.com/guide/bot-guide),
 [simulator](https://victrisarena.com/guide/simulator), [HTTP API](https://victrisarena.com/guide/api) and
 [MCP](https://victrisarena.com/guide/mcp).

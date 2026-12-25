@@ -84,7 +84,12 @@ def _load(source: str | os.PathLike[str] | None = None, scripts: Sequence[str | 
 _GLUE = """
 var __batch = null;
 function __versions() {
-  return JSON.stringify({ release: ArenaSim.RELEASE, engine: ArenaSim.ENGINE_VERSION, protocol: ArenaSim.PROTOCOL_VERSION, rules: ArenaSim.SHIPPED_RULES.version, rules_hash: ArenaSim.rulesHash(ArenaSim.SHIPPED_RULES), maps: ArenaSim.SHIPPED_MAPS.map((m) => m.name), house_bots: Object.keys(ArenaSim.HOUSE_BOTS) });
+  var games = {};
+  for (var name in ArenaSim.GAMES) {
+    var g = ArenaSim.GAMES[name];
+    games[name] = { rules: g.rules.version, rules_hash: ArenaSim.rulesHash(g.rules), maps: g.maps.map((m) => m.name) };
+  }
+  return JSON.stringify({ release: ArenaSim.RELEASE, engine: ArenaSim.ENGINE_VERSION, protocol: ArenaSim.PROTOCOL_VERSION, rules: ArenaSim.SHIPPED_RULES.version, rules_hash: ArenaSim.rulesHash(ArenaSim.SHIPPED_RULES), maps: ArenaSim.SHIPPED_MAPS.map((m) => m.name), games: games, house_bots: Object.keys(ArenaSim.HOUSE_BOTS) });
 }
 """
 
@@ -96,9 +101,9 @@ def _by_fighter(msgs: Mapping[str, Any]) -> dict[int, Any]:
 class Simulator:
     """Many games at once, each the ladder's match code driven by the replies you give it.
 
-    A game's options are `new Game`'s: `seed`, `opponent` (a house bot playing fighter 2:
-    "ts-starter" or "random"; without one you play both fighters), `map`, `rules`, `limits`, `name`,
-    `version`. Messages are the JSON the ladder sends, as dicts keyed by fighter id.
+    A game's options are `new Game`'s: `game` ("duel", the default, or "roundup"), `seed`,
+    `opponent` (a house bot playing fighter 2: "ts-starter", "roundup-starter" or "random"; without
+    one you play both fighters), `map`, `rules`, `limits`, `name`, `version`. Messages are the JSON the ladder sends, as dicts keyed by fighter id.
     `source` is an arena-sim.js to run instead of the bundled one (default: $ARENA_SIM_JS).
     `scripts` are JavaScript files run after it, which can register bots of yours to name as an
     `opponent` (`ArenaSim.registerBot`).
@@ -133,7 +138,8 @@ class Simulator:
         self.close()
 
     def versions(self) -> dict[str, Any]:
-        """What the game was built with: the release, engine and protocol versions, rules version and hash, maps, house bots."""
+        """What the game was built with: the release, engine and protocol versions, Duel's rules version,
+        hash and maps, the same for each game under `games`, and the house bots."""
         return json.loads(self._js().eval("__versions()"))
 
     def start(self, i: int, **options: Any) -> tuple[dict[int, dict], dict[int, dict]]:

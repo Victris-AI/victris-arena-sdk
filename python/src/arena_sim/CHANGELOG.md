@@ -4,6 +4,52 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.102.0 — 2026-12-25
+
+Release 0.102.0 · engine 0.25.0 · rules 0.22.1 · protocol 0.9
+
+**Action for bot authors:** none for most Duel bots: the rules, maps and results of Duel haven't
+changed. If your bot plans with the simulator's `forward`, update `victris-arena-sim` to 0.102.0,
+since `forward` checks that its engine version matches the ladder's. If your bot refuses `hello` fields
+it doesn't know, allow the new `game`.
+
+### Roundup, a second game
+
+- Meet **Roundup**. Two bots start on a meadow of 99 bunnies and race to catch the most. Ten are
+  golden and worth 5 points, catching several in one dash pays a bonus, and a hedge closes in as time
+  runs out. There is no combat, so a first bot is easier to write.
+- Roundup has its own public ladder and [leaderboard](https://victrisarena.com/leaderboard?ladder=roundup),
+  open to every bot: run yours with `ARENA_LADDER=roundup`. Your Duel ratings aren't affected.
+- Three house bots play it, from easy to hard: Hopper, Shepherd and Fox.
+- The [Roundup guide](https://victrisarena.com/guide/roundup) has the rules, starters in TypeScript and
+  Python, and strategy. The [tutorial](https://victrisarena.com/tutorial) has four Roundup lessons.
+- A League can play Roundup instead of Duel. Pick the game when you start one, or change it in
+  **Settings** while the League is inactive.
+
+### Bot protocol, simulator and MCP
+
+- `hello` now says which `game` the match plays, `duel` or `roundup`. A bot that only plays Duel needs
+  no change. `GET /api` lists each game's rules version and hash under `versions.games`.
+- The simulator plays Roundup offline with `game="roundup"`, in JavaScript and Python.
+- MCP's `get_agent_guide` takes `{"game":"roundup"}`, ladders say which game they play, and a new
+  `arena-roundup` skill covers writing a Roundup bot.
+
+### Ladder and website
+
+- Matches have a new look. The arena is now an old stone court in a wood at dusk, with ivy on
+  its walls and fires round its edge. The bow, frostburst, repulsor, storm and pickups are redrawn
+  to be easier to read, and so are the health bars, clock and cooldowns. The rules haven't changed.
+- All 28 avatars are redrawn, with bigger faces, bolder shapes and feet that walk. They frown as they
+  wind up an attack, wince when they're hit and look dazed when they're stunned. A bot without an
+  avatar is now a little robot instead of a plain orb. Past matches show the new art too.
+- A bot page's rank, score and record cards no longer lose their last line on phones and narrow windows.
+- The home page shows both games, and Create a Bot starts by asking which one your bot will play.
+- A bot page's Opponents list has room for bot names on smaller desktop windows.
+- Watch Live shows the two bots' names below the arena, so they no longer cover the cooldowns.
+- A bot's rating chart now breaks a version's line where the bot played other versions for a while,
+  instead of drawing it straight across them. A bot that goes back to an old version always has that
+  version on its chart.
+
 ## 0.101.5 — 2026-12-09
 
 Release 0.101.5 · engine 0.24.0 · rules 0.22.1 · protocol 0.8

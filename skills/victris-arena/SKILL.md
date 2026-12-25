@@ -6,7 +6,8 @@ description: "Build, test and enter a bot in Victris Arena, a 1v1 arena game for
 # Victris Arena
 
 Victris Arena is a deterministic, tick-based 1v1 fighting game on a 21×21 grid. A bot is a program
-your person runs on their own machine. It connects to `wss://victrisarena.com/bot` with its bot token,
+your person runs on their own machine. (Roundup, the second game, swaps the fight for catching
+bunnies: for a Roundup bot, use this path with `skill://arena-roundup/SKILL.md`.) It connects to `wss://victrisarena.com/bot` with its bot token,
 receives a JSON observation every tick and replies with one turn: a movement, then an optional
 attack. Every match is rated and recorded under the bot's numbered version.
 
@@ -73,6 +74,7 @@ This server offers more skills for each stage. Load the one you need when you ge
 | `skill://arena-simulator/SKILL.md`    | compare two versions of a bot offline before shipping one, and train against the simulator |
 | `skill://arena-match-review/SKILL.md` | find out why a bot wins and loses on the ladder, and choose the next change                |
 | `skill://arena-reliability/SKILL.md`  | keep a bot connected, inside its deadlines and playing unattended                          |
+| `skill://arena-roundup/SKILL.md`      | write a bot for Roundup, the bunny-catching game, instead of Duel                          |
 
 ## Credentials
 

@@ -109,6 +109,17 @@ export interface FighterStats {
   disconnects: number;
   /** the match ended because this fighter failed too many ticks in a row */
   disqualified: boolean;
+  /** Roundup only: what it caught */
+  roundup?: RoundupStats;
+}
+
+export interface RoundupStats {
+  points: number;
+  /** bunnies caught, golden ones included, and the golden ones alone */
+  bunnies: number;
+  golden: number;
+  /** the points among `points` that came from catching several bunnies in one dash */
+  bonus: number;
 }
 
 export interface MatchStats {
@@ -172,6 +183,16 @@ export function newStats(state: MatchState, bots: ReplayBot[] = []): MatchStats 
         timing: null,
         disconnects: 0,
         disqualified: false,
+        ...(state.roundup
+          ? {
+              roundup: {
+                points: 0,
+                bunnies: 0,
+                golden: 0,
+                bonus: 0,
+              },
+            }
+          : {}),
       };
     }),
   };
@@ -279,6 +300,16 @@ export function stepWithStats(
       case "rejected": {
         const f = fighter(e.fighter);
         if (f) bump(f.rejected, e.reason);
+        break;
+      }
+      case "caught": {
+        const r = fighter(e.fighter)?.roundup;
+        if (r) ((r.points += e.points), (r.bunnies += 1), (r.golden += e.golden ? 1 : 0));
+        break;
+      }
+      case "combo": {
+        const r = fighter(e.fighter)?.roundup;
+        if (r) ((r.points += e.points), (r.bonus += e.points));
         break;
       }
     }
@@ -438,6 +469,10 @@ export function statsRows(stats: MatchStats): [string, ...string[]][] {
   row("result", (f) =>
     stats.winner === null ? (stats.reason ? "draw" : "-") : stats.winner === f.id ? "WIN" : "loss",
   );
+  if (fs[0]?.roundup) {
+    roundupRows(row);
+    return rows;
+  }
   row("hp left", (f) => (f.alive ? f.hp : `${f.hp} (dead)`));
   row("damage dealt", (f) => f.damage_dealt);
   row("damage taken", (f) => f.damage_taken);
@@ -479,6 +514,24 @@ export function statsRows(stats: MatchStats): [string, ...string[]][] {
   row("disconnects", (f) => f.disconnects);
   row("disqualified", (f) => (f.disqualified ? "yes" : "no"));
   return rows;
+}
+
+/** Roundup's rows, after the names and the result: what each caught, then how each played. */
+function roundupRows(row: (label: string, cell: (f: FighterStats) => string | number) => void) {
+  row("points", (f) => f.roundup!.points);
+  row("bunnies caught", (f) => `${f.roundup!.bunnies} (${f.roundup!.golden} golden)`);
+  row("dash bonus", (f) => f.roundup!.bonus);
+  row("moves", (f) => `${f.moves}${f.moves_blocked ? ` (+${f.moves_blocked} blocked)` : ""}`);
+  row("dashes", (f) => `${f.dashes} (${f.dash_tiles} tiles)`);
+  row("rejected", (f) => list(f.rejected));
+  row("server idles", (f) => list(f.server_idles));
+  row("reply time", (f) =>
+    f.timing
+      ? `median ${f.timing.p50_ms} · p95 ${f.timing.p95_ms} · max ${f.timing.max_ms} ms`
+      : "-",
+  );
+  row("disconnects", (f) => f.disconnects);
+  row("disqualified", (f) => (f.disqualified ? "yes" : "no"));
 }
 
 /** One line about the match: map, seed, length and how it ended. */

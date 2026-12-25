@@ -69,6 +69,23 @@ export interface Area {
   slow: number;
 }
 
+/** A Roundup bunny on the meadow. */
+export interface Bunny {
+  id: number;
+  pos: [number, number];
+  golden: boolean;
+  /** the tick it next hops on */
+  next_hop: number;
+}
+
+/** Roundup's part of the match: present only when the rules have bunnies. */
+export interface RoundupState {
+  /** the bunnies still uncaught, in id order */
+  bunnies: Bunny[];
+  /** fighter id → points, and the tick it last scored (the earlier one wins a tie) */
+  scores: Record<number, { points: number; at: number }>;
+}
+
 export interface Zone {
   center: [number, number];
   radius: number;
@@ -150,7 +167,18 @@ export type GameEvent =
   | { kind: "pickup_spawn"; pad: number; pickup: string; pos: [number, number] }
   | { kind: "buff_end"; fighter: number; buff: string }
   /** heard by everyone, wherever they are */
-  | { kind: "shout"; fighter: number; text: string };
+  | { kind: "shout"; fighter: number; text: string }
+  /** the first fighter to enter the bunny's tile has it */
+  | {
+      kind: "caught";
+      fighter: number;
+      bunny: number;
+      pos: [number, number];
+      golden: boolean;
+      points: number;
+    }
+  /** one dash caught `bunnies` of them (2 or more), for `points` on top of theirs */
+  | { kind: "combo"; fighter: number; bunnies: number; points: number };
 
 export interface MatchResult {
   /** fighter id of the winner, or null for a draw */
@@ -161,6 +189,12 @@ export interface MatchResult {
     | "timeout_hp"
     | "timeout_damage"
     | "timeout_draw"
+    /** Roundup, every bunny caught or time up: more points */
+    | "points"
+    /** Roundup: level on points, and reached that score first */
+    | "points_first"
+    /** Roundup: level on points, reached on the same tick */
+    | "points_draw"
     | "forfeit"
     | "disqualified";
   final_tick: number;
@@ -168,6 +202,7 @@ export interface MatchResult {
 
 export interface MatchState {
   rules: Rules;
+  /** the map as it is now: Roundup's hedge closes in, so its outer rings turn to wall */
   map: GameMap;
   seed: number;
   rng: RngState;
@@ -179,6 +214,8 @@ export interface MatchState {
   pickups: PickupPad[];
   next_projectile_id: number;
   zone: Zone;
+  /** Roundup's bunnies and scores; absent in Duel */
+  roundup?: RoundupState;
   /** events produced by the most recently resolved tick */
   events: GameEvent[];
   result: MatchResult | null;

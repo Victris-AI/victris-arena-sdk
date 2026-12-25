@@ -39,7 +39,13 @@ def check(server: str | None = None, source: str | None = None) -> dict[str, Any
     with urllib.request.urlopen(req, timeout=15) as res:
         api = json.load(res)
     theirs = api["versions"]
-    current = ours["release"] == theirs.get("release") and ours["rules_hash"] == theirs.get("rules_hash")
+    # Each game both sides know must have the same rules (a ladder from before games lists none).
+    games = [g for g in ours.get("games", {}) if g in theirs.get("games", {})]
+    current = (
+        ours["release"] == theirs.get("release")
+        and ours["rules_hash"] == theirs.get("rules_hash")
+        and all(ours["games"][g]["rules_hash"] == theirs["games"][g]["rules_hash"] for g in games)
+    )
     return {"current": current, "simulator": ours, "ladder": theirs, "update": f"pip install {api['simulator']['python']}"}
 
 
@@ -58,13 +64,15 @@ _seen: dict[str, bool] = {}
 _engines: dict[str, bool] = {}
 
 # Limits are the ladder's live operational settings, which it writes into each match's rules: they
-# change without a release and don't change the game, so the comparison leaves them out.
+# change without a release and don't change the game, so the comparison leaves them out. Each game
+# is compared with this simulator's rules for that game (rules.game; none means Duel).
 _SAME_GAME = """
 function __sameGame(text) {
-  var shipped = ArenaSim.SHIPPED_RULES, rules = JSON.parse(text);
+  var rules = JSON.parse(text), game = rules.game || "duel";
+  var shipped = Object.prototype.hasOwnProperty.call(ArenaSim.GAMES, game) ? ArenaSim.GAMES[game].rules : null;
   return JSON.stringify({
-    same: ArenaSim.rulesHash(Object.assign({}, rules, { limits: shipped.limits })) === ArenaSim.rulesHash(shipped),
-    release: ArenaSim.RELEASE, ours: shipped.version, theirs: rules.version,
+    same: shipped !== null && ArenaSim.rulesHash(Object.assign({}, rules, { limits: shipped.limits })) === ArenaSim.rulesHash(shipped),
+    release: ArenaSim.RELEASE, ours: shipped ? shipped.version : null, theirs: rules.version, game: game,
   });
 }
 """
@@ -105,7 +113,14 @@ def same_rules(rules: dict[str, Any], where: str) -> bool:
         return _seen[key]
     r = json.loads(_js().eval(f"__sameGame({json.dumps(key)})"))
     _seen[key] = r["same"]
-    if not r["same"]:
+    if r["ours"] is None:
+        warnings.warn(
+            f"{where} as {r['game']}, a game arena_sim {r['release']} doesn't ship. Install the ladder's simulator "
+            "(GET /api → simulator.python).",
+            OutdatedSimulatorWarning,
+            stacklevel=3,
+        )
+    elif not r["same"]:
         version = r["theirs"] if r["theirs"] != r["ours"] else f"{r['theirs']}, though not this release's table of that version"
         warnings.warn(
             f"{where} on rules {version}, but arena_sim {r['release']} ships rules {r['ours']}: what you train "

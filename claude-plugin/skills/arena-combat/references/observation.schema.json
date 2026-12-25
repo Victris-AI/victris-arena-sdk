@@ -609,7 +609,7 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Chebyshev radius of the safe square; outside it you take zone damage"
+          "description": "Chebyshev radius of the safe square; outside it you take zone damage. In Roundup the hedge has grown over everything outside it, so those tiles are wall"
         },
         "next_radius": {
           "anyOf": [
@@ -622,7 +622,7 @@
               "type": "null"
             }
           ],
-          "description": "radius after the next shrink; null unless a shrink is within 20 ticks"
+          "description": "radius after the next shrink; null unless a shrink is within 20 ticks. Roundup's hedge waits another interval if everyone left wouldn't fit inside"
         },
         "shrinks_in": {
           "anyOf": [
@@ -1529,7 +1529,8 @@
               "radius": {
                 "type": "integer",
                 "minimum": -9007199254740991,
-                "maximum": 9007199254740991
+                "maximum": 9007199254740991,
+                "description": "the new radius; in Roundup, the hedge closes in to it"
               }
             },
             "required": [
@@ -1658,6 +1659,95 @@
             "properties": {
               "kind": {
                 "type": "string",
+                "const": "caught"
+              },
+              "fighter": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "bunny": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pos": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, y]; x grows east, y grows south"
+              },
+              "golden": {
+                "type": "boolean"
+              },
+              "points": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "points the catch scored"
+              }
+            },
+            "required": [
+              "kind",
+              "fighter",
+              "bunny",
+              "pos",
+              "golden",
+              "points"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "combo"
+              },
+              "fighter": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "bunnies": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "how many bunnies its dash caught"
+              },
+              "points": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "the bonus, on top of the points each `caught` event gives"
+              }
+            },
+            "required": [
+              "kind",
+              "fighter",
+              "bunnies",
+              "points"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
                 "const": "shout"
               },
               "fighter": {
@@ -1680,6 +1770,79 @@
         ]
       },
       "description": "what happened to or near you last tick, in resolution order"
+    },
+    "roundup": {
+      "description": "Roundup only (hello.game is \"roundup\"): the bunnies and the score",
+      "type": "object",
+      "properties": {
+        "bunnies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "pos": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, y]; x grows east, y grows south"
+              },
+              "golden": {
+                "type": "boolean",
+                "description": "a golden bunny, worth more points"
+              },
+              "hops_in": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "ticks until it next hops; 0 = it hops as the tick you reply to resolves, after your move. High for an idle bunny, and cut short when a bot comes within its flee radius"
+              }
+            },
+            "required": [
+              "id",
+              "pos",
+              "golden",
+              "hops_in"
+            ],
+            "additionalProperties": {}
+          },
+          "description": "every bunny still uncaught: the whole meadow is in view"
+        },
+        "scores": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "description": "points so far, by fighter id"
+        }
+      },
+      "required": [
+        "bunnies",
+        "scores"
+      ],
+      "additionalProperties": {}
     }
   },
   "required": [

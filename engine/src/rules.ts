@@ -52,8 +52,34 @@ export interface PickupRules {
 export const PICKUP_KINDS = ["health", "power"] as const;
 export type PickupKind = (typeof PICKUP_KINDS)[number];
 
+/**
+ * Roundup's bunnies. A fighter that enters a bunny's tile catches it. They sit about, hopping now
+ * and then, until a fighter comes within their flee radius; then they run.
+ */
+export interface BunnyKindRules {
+  /** points for catching one */
+  points: number;
+  /** ticks between hops while it runs, and the longest it takes to start once a fighter is near */
+  hop_every: number;
+  /** ticks between hops while no fighter is near */
+  idle_hop_every: number;
+  /** a fighter this close (Chebyshev) makes it run instead of idle */
+  flee_radius: number;
+}
+
+export interface BunnyRules extends BunnyKindRules {
+  /** bunnies on the meadow as the match starts, golden ones included; none come out later */
+  count: number;
+  /** points for each bunny after the first that one dash catches */
+  dash_bonus: number;
+  /** golden bunnies: how many of `count` are golden, and how they differ */
+  golden: BunnyKindRules & { count: number };
+}
+
 export interface Rules {
   version: string;
+  /** which game the table plays; absent means Duel, which every table before Roundup was */
+  game?: string;
   ticks_per_second: number;
   max_ticks: number;
   stats: {
@@ -65,8 +91,14 @@ export interface Rules {
   };
   attacks: Record<AttackName, Attack>;
   dash: { distance: number; cooldown: number; recovery: number };
-  knockback: { wall_slam_damage: number; wall_slam_stun: number; fighter_collision_damage: number };
-  zone: {
+  /** what a repulsor's push does on impact; required with a burst attack, absent in Roundup */
+  knockback?: {
+    wall_slam_damage: number;
+    wall_slam_stun: number;
+    fighter_collision_damage: number;
+  };
+  /** the shrinking safe zone; in Roundup, the closing hedge, which does no damage */
+  zone?: {
     start_tick: number;
     interval: number;
     step: number;
@@ -80,6 +112,8 @@ export interface Rules {
   pickups?: PickupRules;
   /** short messages a fighter says to everyone; absent in rules tables before 0.22, which had none */
   shout?: { max_length: number; cooldown: number };
+  /** Roundup's bunnies; their presence is what makes a table Roundup */
+  bunnies?: BunnyRules;
   limits: {
     startup_ms: number;
     tick_ms: number;
@@ -125,6 +159,7 @@ export function loadRules(raw: unknown): Rules {
       }
     } else if (a.kind === "burst") {
       assertInt(a.push, `attacks.${name}.push`);
+      if (!r.knockback) throw new Error(`rules: attacks.${name} needs a knockback block`);
       if (a.range !== 1 || a.push < 1)
         throw new Error(`rules: attacks.${name} repulsor requires range 1 and push >= 1`);
     } else {
@@ -154,7 +189,50 @@ export function loadRules(raw: unknown): Rules {
     assertInt(r.shout.cooldown, "shout.cooldown");
     if (r.shout.max_length < 1) throw new Error("rules: shout.max_length must be >= 1");
   }
+  if (r.game !== undefined && r.game !== "duel" && r.game !== "roundup")
+    throw new Error(`rules: game '${String(r.game)}' is not a game this engine plays`);
+  if ((r.game === "roundup") !== !!r.bunnies)
+    throw new Error("rules: a roundup table has a bunnies block, and only a roundup table does");
+  if (r.bunnies) {
+    const b = r.bunnies;
+    assertInt(b.dash_bonus, "bunnies.dash_bonus");
+    // Roundup's zone is a hedge closing in: nobody is ever outside it, so it has nothing to hurt.
+    if (r.zone && (r.zone.damage_base !== 0 || r.zone.damage_step !== 0))
+      throw new Error("rules: a roundup table's zone can't do damage");
+    for (const [path, k] of [
+      ["bunnies", b],
+      ["bunnies.golden", b.golden],
+    ] as const) {
+      if (!k || k.hop_every < 1) throw new Error(`rules: ${path}.hop_every must be >= 1`);
+      if (!(k.idle_hop_every >= k.hop_every))
+        throw new Error(`rules: ${path}.idle_hop_every must be at least hop_every`);
+      if (k.points < 1) throw new Error(`rules: ${path}.points must be >= 1`);
+    }
+    // Bunnies start in mirrored pairs of a kind; an odd plain one sits on the centre.
+    if (!Number.isInteger(b.count) || b.count < 2)
+      throw new Error("rules: bunnies.count must be a whole number >= 2");
+    if (b.golden.count < 0 || b.golden.count > b.count || b.golden.count % 2 !== 0)
+      throw new Error("rules: bunnies.golden.count must be even and at most bunnies.count");
+  }
   return r;
+}
+
+/** A Duel table, which always has a zone and knockback. */
+export type DuelRules = Rules & {
+  zone: NonNullable<Rules["zone"]>;
+  knockback: NonNullable<Rules["knockback"]>;
+};
+
+/** `rules` as a Duel table, for code that only ever plays Duel (guides, the tutorial). */
+export function duelRules(rules: Rules): DuelRules {
+  if (rulesGame(rules) !== "duel" || !rules.zone || !rules.knockback)
+    throw new Error("rules: expected a Duel table");
+  return rules as DuelRules;
+}
+
+/** The game a rules table plays. */
+export function rulesGame(rules: Pick<Rules, "game">): "duel" | "roundup" {
+  return rules.game === "roundup" ? "roundup" : "duel";
 }
 
 export function rulesHash(rules: Rules): string {

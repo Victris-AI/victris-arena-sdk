@@ -9,7 +9,7 @@ import type { MatchResult, MatchState, TurnInput } from "./state.ts";
 import { cloneState, step } from "./step.ts";
 import { hashValue } from "./util.ts";
 
-export const ENGINE_VERSION = "0.24.0";
+export const ENGINE_VERSION = "0.25.0";
 export const REPLAY_FORMAT_VERSION = 1;
 
 export interface ReplayBot {

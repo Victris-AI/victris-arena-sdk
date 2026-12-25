@@ -3,6 +3,7 @@ import { blastTiles, canSee } from "./sight.ts";
 import { dangerTiles, type Danger } from "./danger.ts";
 import { nextShrink, weaponCanAffect } from "./match.ts";
 import { moveOptions, type DashOption, type MoveOption } from "./options.ts";
+import { roundupObservation, type RoundupObservation } from "./roundup.ts";
 import type { Fighter, FighterStateName, GameEvent, MatchState } from "./state.ts";
 
 export interface SelfView {
@@ -87,6 +88,8 @@ export interface Observation {
   /** tiles each visible opponent attack will hit, and when; see Danger */
   danger: Danger[];
   events: GameEvent[];
+  /** Roundup only: the bunnies and the scores */
+  roundup?: RoundupObservation;
 }
 
 function ticksLeft(state: MatchState, f: Fighter): number {
@@ -129,6 +132,9 @@ function visibleEvents(state: MatchState, viewer: Fighter): GameEvent[] {
         return e.fighter === viewer.id;
       case "zone_shrink":
       case "shout":
+      // Roundup's whole meadow is in view.
+      case "caught":
+      case "combo":
         return true;
       case "pickup_spawn":
         return canSee(state, viewer, e.pos);
@@ -195,8 +201,13 @@ export function observe(state: MatchState, id: number): Observation {
     bounces_left: p.bounces_left,
   }));
   // The next shrink is only announced within the warning window.
-  const ns = nextShrink(rules, state.map, state.tick - 1);
-  const announced = ns && ns.tick - state.tick < rules.zone.warning_ticks ? ns : null;
+  const ns = nextShrink(
+    rules,
+    state.map,
+    state.tick - 1,
+    state.roundup ? state.zone.radius : undefined,
+  );
+  const announced = ns && ns.tick - state.tick < (rules.zone?.warning_ticks ?? 0) ? ns : null;
   return {
     type: "observation",
     tick: state.tick,
@@ -241,5 +252,6 @@ export function observe(state: MatchState, id: number): Observation {
     },
     danger: dangerTiles(state, me, { projectiles: seenProjectiles, areas: seenAreas }),
     events: visibleEvents(state, me),
+    ...(state.roundup ? { roundup: roundupObservation(state) } : {}),
   };
 }

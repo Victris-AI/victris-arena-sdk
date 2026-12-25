@@ -1,0 +1,55 @@
+{
+  "version": "0.1.0",
+  "game": "roundup",
+  "ticks_per_second": 10,
+  "max_ticks": 600,
+  "stats": {
+    "max_hp": 100,
+    "move_cooldown": 2,
+    "sight_radius": 20,
+    "armor": 0
+  },
+  "attacks": {},
+  "dash": {
+    "distance": 3,
+    "cooldown": 12,
+    "recovery": 1
+  },
+  "zone": {
+    "start_tick": 40,
+    "interval": 30,
+    "step": 1,
+    "min_radius": 3,
+    "warning_ticks": 20,
+    "damage_base": 0,
+    "damage_step": 0,
+    "damage_step_ticks": 20
+  },
+  "bunnies": {
+    "count": 99,
+    "dash_bonus": 2,
+    "points": 1,
+    "hop_every": 2,
+    "idle_hop_every": 20,
+    "flee_radius": 3,
+    "golden": {
+      "count": 10,
+      "points": 5,
+      "hop_every": 2,
+      "idle_hop_every": 20,
+      "flee_radius": 4
+    }
+  },
+  "shout": {
+    "max_length": 40,
+    "cooldown": 10
+  },
+  "limits": {
+    "startup_ms": 10000,
+    "tick_ms": 1000,
+    "match_budget_ms": 300000,
+    "max_consecutive_failures": 10,
+    "reconnect_grace_ms": 10000,
+    "max_message_bytes": 4096
+  }
+}

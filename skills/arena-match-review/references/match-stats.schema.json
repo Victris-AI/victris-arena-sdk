@@ -404,6 +404,42 @@
           "disqualified": {
             "type": "boolean",
             "description": "the match ended because this fighter failed too many ticks in a row"
+          },
+          "roundup": {
+            "description": "Roundup only: what it caught",
+            "type": "object",
+            "properties": {
+              "points": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "bunnies": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "bunnies caught, golden ones included"
+              },
+              "golden": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "golden bunnies caught"
+              },
+              "bonus": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "points, among `points`, from catching several bunnies in one dash"
+              }
+            },
+            "required": [
+              "points",
+              "bunnies",
+              "golden",
+              "bonus"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

@@ -1,7 +1,8 @@
 import { chebyshev } from "./geometry.ts";
-import { mapCenter, pickupPads, type GameMap } from "./map.ts";
+import { hedgedMap, mapCenter, pickupPads, type GameMap } from "./map.ts";
 import { rngInt, rngSeed } from "./rng.ts";
 import type { PickupKind, Rules } from "./rules.ts";
+import { createRoundup, roundupResult } from "./roundup.ts";
 import type { Fighter, MatchResult, MatchState } from "./state.ts";
 import { idiv } from "./util.ts";
 
@@ -41,7 +42,7 @@ export function createMatch(rules: Rules, map: GameMap, seed: number): MatchStat
     if (!rules.pickups?.[p.kind as PickupKind])
       throw new Error(`match: map ${map.name} places a ${p.kind} pickup the rules don't define`);
   }
-  return {
+  const state: MatchState = {
     rules,
     map,
     seed,
@@ -60,6 +61,8 @@ export function createMatch(rules: Rules, map: GameMap, seed: number): MatchStat
     events: [],
     result: null,
   };
+  if (rules.bunnies) state.roundup = createRoundup(rules, map, fighters, rng);
+  return state;
 }
 
 /** Safe-zone Chebyshev radius in effect after phase 6 of `tick`. */
@@ -68,33 +71,51 @@ export function zoneRadiusAt(rules: Rules, map: GameMap, tick: number): number {
   // "Whole map" is the smallest radius from the centre that covers every tile.
   const [cx, cy] = mapCenter(map);
   const full = Math.max(cx, map.width - 1 - cx, cy, map.height - 1 - cy);
-  if (tick < z.start_tick) return full;
+  // Without a zone the whole map stays safe.
+  if (!z || tick < z.start_tick) return full;
   const initial = idiv(Math.max(map.width, map.height) + 1, 2);
   const shrinks = idiv(tick - z.start_tick, z.interval);
   return Math.min(full, Math.max(z.min_radius, initial - z.step * shrinks));
 }
 
-/** The next tick after `tick` at which the radius changes, or null if it never does again. */
+/**
+ * The next tick after `tick` at which the radius changes, or null if it never does again. Pass
+ * `now`, the match's own radius, for Roundup: its hedge can be behind the schedule, and catches
+ * up one ring at a time.
+ */
 export function nextShrink(
   rules: Rules,
   map: GameMap,
   tick: number,
+  now: number = zoneRadiusAt(rules, map, tick),
 ): { tick: number; radius: number } | null {
-  const now = zoneRadiusAt(rules, map, tick);
-  if (now <= rules.zone.min_radius) return null;
+  const z = rules.zone;
+  if (!z) return null;
+  if (now <= z.min_radius) return null;
   let t: number;
-  if (tick < rules.zone.start_tick) t = rules.zone.start_tick;
-  else
-    t =
-      rules.zone.start_tick +
-      (idiv(tick - rules.zone.start_tick, rules.zone.interval) + 1) * rules.zone.interval;
+  if (tick < z.start_tick) t = z.start_tick;
+  else t = z.start_tick + (idiv(tick - z.start_tick, z.interval) + 1) * z.interval;
   // The first scheduled shrink can leave the radius unchanged (it still covers the map); skip those.
   for (let i = 0; i < 100; i++) {
     const r = zoneRadiusAt(rules, map, t);
-    if (r < now) return { tick: t, radius: r };
-    t += rules.zone.interval;
+    if (r < now) return { tick: t, radius: Math.max(r, now - z.step) };
+    t += z.interval;
   }
   return null;
+}
+
+/**
+ * The hedge's radius after phase 6 of the current tick. A ring that is due closes only if everyone
+ * left fits inside it; if not, the hedge waits and tries again an interval later.
+ */
+export function hedgeRadius(state: MatchState): number {
+  const now = state.zone.radius;
+  const next = nextShrink(state.rules, state.map, state.tick - 1, now);
+  if (next?.tick !== state.tick) return now;
+  const inside = hedgedMap(state.map, next.radius).tiles.join("");
+  const open = [...inside].filter((c) => c === ".").length;
+  const left = state.roundup!.bunnies.length + aliveFighters(state).length;
+  return open >= left ? next.radius : now;
 }
 
 export function inZone(state: MatchState, pos: readonly [number, number]): boolean {
@@ -111,8 +132,10 @@ export function checkEnd(state: MatchState, resolvedTick: number): MatchResult |
   if (alive.length === 1)
     return { winner: alive[0]!.id, reason: "last_standing", final_tick: resolvedTick };
   if (alive.length === 0) return { winner: null, reason: "all_dead", final_tick: resolvedTick };
-  if (resolvedTick + 1 >= state.rules.max_ticks) return timeoutResult(state, alive, resolvedTick);
-  return null;
+  const timeUp = resolvedTick + 1 >= state.rules.max_ticks;
+  if (state.roundup)
+    return timeUp || state.roundup.bunnies.length === 0 ? roundupResult(state, resolvedTick) : null;
+  return timeUp ? timeoutResult(state, alive, resolvedTick) : null;
 }
 
 function timeoutResult(state: MatchState, alive: Fighter[], tick: number): MatchResult {

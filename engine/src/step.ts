@@ -5,7 +5,8 @@ import { DIR_VEC, add, eq, key, octant, repulsorRing, SUB, type Dir } from "./ge
 import { blastTiles } from "./sight.ts";
 import { UNLIMITED_TRAVEL, advanceProjectile } from "./flight.ts";
 import { isWall, stepBlocked } from "./map.ts";
-import { checkEnd, inZone, weaponCanAffect, zoneRadiusAt } from "./match.ts";
+import { checkEnd, hedgeRadius, inZone, weaponCanAffect, zoneRadiusAt } from "./match.ts";
+import { closeHedge, roundupCatches, roundupHops, type Entry } from "./roundup.ts";
 import type { Fighter, GameEvent, MatchState, PickupPad, Projectile, TurnInput } from "./state.ts";
 import type { PickupKind } from "./rules.ts";
 import { clone, idiv } from "./util.ts";
@@ -19,10 +20,13 @@ interface TickCtx {
   tick: number;
   events: GameEvent[];
   turns: Map<number, ValidTurn>;
+  /** Roundup: every tile a fighter entered this tick, by step or dash, in the order they did */
+  entered: Entry[];
 }
 
 export function cloneState(state: MatchState): MatchState {
-  // rules and map are immutable for a match, so they are shared rather than copied.
+  // Rules and maps are never changed in place (Roundup's closing hedge puts a new map in the
+  // state), so they are shared rather than copied.
   const { rules, map, ...rest } = state;
   return { ...clone(rest), rules, map };
 }
@@ -34,6 +38,7 @@ export function step(state: MatchState, input: TurnMap): GameEvent[] {
     tick: state.tick,
     events: [],
     turns: new Map(),
+    entered: [],
   };
   phase1Validate(ctx, input);
   // A pad that restocked under a fighter is theirs whether they stay, step or dash off it.
@@ -41,8 +46,10 @@ export function step(state: MatchState, input: TurnMap): GameEvent[] {
   phase2Dashes(ctx);
   phase3Movement(ctx);
   takePadsUnderfoot(ctx); // phase 4: pickups
+  if (state.roundup) roundupCatches(state, ctx.tick, ctx.events, ctx.entered);
   phase5Attacks(ctx);
   phase6Zone(ctx);
+  if (state.roundup) roundupHops(state, ctx.tick);
   phase7Deaths(ctx);
   phase8Timers(ctx);
   state.events = ctx.events;
@@ -144,6 +151,11 @@ export function resolveSimultaneous(movers: Mover[], occupied: Map<string, numbe
   return ok;
 }
 
+function enter(ctx: TickCtx, f: Fighter, to: [number, number]): void {
+  f.pos = to;
+  if (ctx.state.roundup) ctx.entered.push({ fighter: f.id, pos: [to[0], to[1]] });
+}
+
 function occupancy(state: MatchState): Map<string, number> {
   return new Map(alive(state).map((f) => [key(f.pos), f.id]));
 }
@@ -183,7 +195,7 @@ function phase2Dashes(ctx: TickCtx): void {
         continue;
       }
       const f = state.fighters.find((x) => x.id === m.id)!;
-      f.pos = m.to;
+      enter(ctx, f, m.to);
       const pad = stockedPad(state, m.to);
       if (pad) {
         // Spoken for now, so a dash reaching it on a later step finds it gone.
@@ -238,7 +250,7 @@ function phase3Movement(ctx: TickCtx): void {
   for (const m of movers) {
     if (!ok.has(m.id)) continue;
     const f = state.fighters.find((x) => x.id === m.id)!;
-    f.pos = m.to;
+    enter(ctx, f, m.to);
   }
 }
 
@@ -509,7 +521,7 @@ function push(
   later: (() => void)[],
 ): void {
   const { state } = ctx;
-  const kb = state.rules.knockback;
+  const kb = state.rules.knockback!;
   const from: [number, number] = [t.pos[0], t.pos[1]];
   for (let i = 0; i < tiles && t.alive; i++) {
     if (stepBlocked(state.map, t.pos, dir)) {
@@ -578,19 +590,21 @@ function projectileHit(
 function phase6Zone(ctx: TickCtx): void {
   const { state } = ctx;
   const rules = state.rules;
+  const z = rules.zone;
+  if (!z) return;
   for (const f of alive(state)) {
     if (!inZone(state, f.pos)) {
-      const z = rules.zone;
       const amount = z.damage_base + z.damage_step * idiv(f.ticks_outside, z.damage_step_ticks);
       f.ticks_outside += 1;
       const d = damage(ctx, f, amount, null).damage;
       ctx.events.push({ kind: "zone_damage", fighter: f.id, damage: d });
     } else f.ticks_outside = 0;
   }
-  const r = zoneRadiusAt(rules, state.map, ctx.tick);
+  const r = state.roundup ? hedgeRadius(state) : zoneRadiusAt(rules, state.map, ctx.tick);
   if (r !== state.zone.radius) {
     state.zone.radius = r;
     ctx.events.push({ kind: "zone_shrink", radius: r });
+    if (state.roundup) closeHedge(state, ctx.tick, ctx.events);
   }
 }
 

@@ -8,6 +8,7 @@ export * from "./observe.ts";
 export * from "./options.ts";
 export * from "./replay.ts";
 export * from "./rng.ts";
+export * from "./roundup.ts";
 export * from "./rules.ts";
 export * from "./sight.ts";
 export * from "./state.ts";

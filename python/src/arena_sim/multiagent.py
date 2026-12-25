@@ -20,15 +20,17 @@ AGENTS = ["fighter_1", "fighter_2"]
 
 class ArenaParallelEnv(ParallelEnv):
     """One self-play match an episode. Agents are "fighter_1" and "fighter_2"; observations,
-    actions, rewards and infos are keyed by agent, as in `ArenaEnv` for each fighter."""
+    actions, rewards and infos are keyed by agent, as in `ArenaEnv` for each fighter. `game` is
+    "duel" (the default) or "roundup" (with `arena_sim.Roundup()` as the encoder, say)."""
 
     metadata = {"name": "arena_v0", "render_modes": []}
 
     def __init__(self, encoder: Encoder | None = None, reward: Reward = win_loss, map: str | None = None,
-                 source: str | os.PathLike[str] | None = None):
+                 source: str | os.PathLike[str] | None = None, game: str | None = None):
         self.encoder = encoder or Raw()
         self.reward = reward
         self.map = map
+        self.game = game
         self.possible_agents = list(AGENTS)
         self.agents: list[str] = []
         self._sim = Simulator(1, source)
@@ -56,7 +58,8 @@ class ArenaParallelEnv(ParallelEnv):
         if seed is not None:
             self._rng = np.random.default_rng(seed)
         game_seed = int(self._rng.integers(0, 2**31))
-        self._hello, self._obs = self._sim.start(0, seed=game_seed, **({"map": self.map} if self.map else {}))
+        chosen = {**({"map": self.map} if self.map else {}), **({"game": self.game} if self.game else {})}
+        self._hello, self._obs = self._sim.start(0, seed=game_seed, **chosen)
         self.agents = list(AGENTS)
         return self._encoded(), {a: self._info(i + 1, seed=game_seed) for i, a in enumerate(AGENTS)}
 

@@ -49,7 +49,7 @@ function counters(rules: Rules): Record<string, { threat: string; counter: strin
         "Walk out of `areas[].tiles` before `ticks_left` reaches 1, starting early: each step inside costs extra. Don't plan to cross it. Dash on the last tick if you're boxed in.",
     },
     repulsor: {
-      threat: `All eight tiles around the attacker (no aim), landing the tick it is sent: ${at.repulsor?.damage ?? "?"} damage and a shove ${at.repulsor?.kind === "burst" ? at.repulsor.push : "?"} tiles straight away. A wall stops the shove with a slam (${rules.knockback.wall_slam_damage} more damage, stunned ${rules.knockback.wall_slam_stun} ticks); the zone edge keeps hurting.`,
+      threat: `All eight tiles around the attacker (no aim), landing the tick it is sent: ${at.repulsor?.damage ?? "?"} damage and a shove ${at.repulsor?.kind === "burst" ? at.repulsor.push : "?"} tiles straight away. A wall stops the shove with a slam (${rules.knockback?.wall_slam_damage ?? "?"} more damage, stunned ${rules.knockback?.wall_slam_stun ?? "?"} ticks); the zone edge keeps hurting.`,
       counter:
         "Don't stand next to an opponent whose repulsor is up, least of all with a wall or the zone edge behind you: a slam stuns you for 3 ticks, long enough for a guaranteed follow-up shot. Its cooldown is long, but spending it leaves their other weapons ready.",
     },
