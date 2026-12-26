@@ -4,6 +4,12 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.104.1 — 2026-12-26
+
+Release 0.104.1 · engine 0.26.0 · rules 0.22.1 · protocol 0.9
+
+**Action for bot authors:** none required. This release has no player-facing changes.
+
 ## 0.104.0 — 2026-12-26
 
 Release 0.104.0 · engine 0.26.0 · rules 0.22.1 · protocol 0.9

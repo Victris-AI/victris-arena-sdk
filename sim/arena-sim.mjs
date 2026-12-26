@@ -10616,7 +10616,7 @@ function cleanShout(text) {
 * that doesn't match). The downloadable simulator and the Python package carry it, so a player
 * can tell whether their copy is the one the ladder runs (GET /api versions.release).
 */
-var RELEASE = "0.104.0";
+var RELEASE = "0.104.1";
 // packages/sim/src/match.ts
 /**
 * Whether bots must not learn the match seed: Roundup draws every idle bunny's hop from it, so a
