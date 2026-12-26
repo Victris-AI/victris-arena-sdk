@@ -8682,6 +8682,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 			pos: tuple([number().int(), number().int()]),
 			kind: string()
 		})),
+		/** Duel: the match's seed, which decides the spawns. Roundup: a random number unrelated to it */
 		seed_public: number().int(),
 		/**
 		* the engine version this match runs (also GET /api versions.engine). It can change while
@@ -10615,8 +10616,15 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 	* that doesn't match). The downloadable simulator and the Python package carry it, so a player
 	* can tell whether their copy is the one the ladder runs (GET /api versions.release).
 	*/
-	var RELEASE = "0.102.0";
+	var RELEASE = "0.103.1";
 	// packages/sim/src/match.ts
+	/**
+	* Whether bots must not learn the match seed: Roundup draws every idle bunny's hop from it, so a
+	* bot that had it could work out the hops to come. Duel's seed only decides the spawns.
+	*/
+	function secretSeed(rules) {
+		return rules.bunnies !== void 0;
+	}
 	/** No usable reply before the deadline. */
 	function timeoutOutcome() {
 		return {
@@ -10686,12 +10694,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 		seats;
 		replay;
 		voided = false;
+		publicSeed;
 		summaryCache = null;
 		log;
 		constructor(opts) {
 			this.opts = opts;
 			this.log = opts.log ?? (() => {});
 			this.state = opts.initialState ? cloneState(opts.initialState) : createMatch(opts.rules, opts.map, opts.seed);
+			this.publicSeed = secretSeed(opts.rules) ? opts.publicSeed ?? rngNext(rngSeed(opts.seed)) >>> 1 : opts.seed;
 			this.seats = opts.seats.map((s) => ({
 				fighterId: s.fighterId,
 				name: s.name,
@@ -10743,7 +10753,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 				map: this.opts.map.tiles,
 				map_name: this.opts.map.name,
 				pickups: pickupPads(this.opts.map),
-				seed_public: this.opts.seed,
+				seed_public: this.publicSeed,
 				engine_version: ENGINE_VERSION,
 				deadlines: {
 					startup_ms: limits.startup_ms,
@@ -12122,10 +12132,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 	}
 	/**
 	* The match's state on its first tick, exactly as the ladder starts it. The hello names the map
-	* and carries the seed, which decides the spawns, so nothing about the start is hidden.
+	* and carries the seed, which decides the spawns, so nothing about the start is hidden. Not for
+	* Roundup, whose hello doesn't carry the match's seed: its first observation shows the start.
 	*/
 	function start(hello, map) {
-		return createMatch(helloRules(hello), helloMap(hello, map), hello.seed_public);
+		const rules = helloRules(hello);
+		if (secretSeed(rules)) throw new Error("forward: a Roundup hello doesn't carry the match's seed; build the start from the first observation (fromObservation)");
+		return createMatch(rules, helloMap(hello, map), hello.seed_public);
 	}
 	function projectileState(rules, p) {
 		const d = [p.target[0] - p.origin[0], p.target[1] - p.origin[1]];
@@ -12285,8 +12298,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 	/**
 	* Each fighter's trajectory in a recorded match, by fighter id. Exact but for what a replay
 	* doesn't record: `budget_ms_left` (wall-clock time) stays at the match budget, `match_id` is
-	* "replay", the deadlines in `hello` are the rules' defaults, the events for a refused message have
-	* no `detail` text, and a match the server ended early (a disqualification) lacks the observation
+	* "replay", the deadlines in `hello` are the rules' defaults, a Roundup hello's `seed_public` isn't
+	* the number the ladder sent, the events for a refused message have no `detail` text, and a match the server ended early (a disqualification) lacks the observation
 	* it sent last, whose reply never resolved.
 	* Throws for a replay from another engine version or rules table.
 	*/
@@ -12868,6 +12881,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 	exports.resolveBot = resolveBot;
 	exports.resolveEncoder = resolveEncoder;
 	exports.rulesHash = rulesHash;
+	exports.secretSeed = secretSeed;
 	exports.setUpMatch = setUpMatch;
 	exports.shippedGame = shippedGame;
 	exports.shippedMap = shippedMap;

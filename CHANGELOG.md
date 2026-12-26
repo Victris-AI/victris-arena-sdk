@@ -4,6 +4,41 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.103.1 — 2026-12-25
+
+Release 0.103.1 · engine 0.25.0 · rules 0.22.1 · protocol 0.9
+
+**Action for bot authors:** none for Duel. In Roundup, if your bot calls the simulator's
+`forward.start(hello)`, use `forward.fromObservation(hello, obs)` with the first observation instead.
+
+### Bot protocol and simulator
+
+- In Roundup, `hello.seed_public` is now a random number unrelated to the match's seed. Before, a bot
+  could use it to work out where idle bunnies would hop next. Match pages, the API and replays still
+  show the match's seed once it's over.
+- Roundup match seeds are now larger, up to 2^53 − 1. If you store them, use a 64-bit integer.
+- The simulator's `forward.start` refuses a Roundup `hello`, since it no longer says how the match starts.
+
+### Ladder and website
+
+- On a phone, a bot's **Versions** are shorter cards, so more fit on the screen, with a **Sort by** picker
+  in place of the wrapped column headings. A version's alias now reads "aka …" under its number.
+- Roundup replays have the moving camera Duel has: it follows the two bots and comes closer when they
+  are near each other, with room around them for the bunnies. **Full arena** (or `C`) shows the whole
+  meadow, as before.
+- The ladder picker is shorter. Events and Leagues that have ended are folded under **Ended** at the
+  bottom of the list, and Leagues still running come first, above the public ladders.
+- The public ladder is now called **Duel**, after the game it plays, and Duel and Roundup are both
+  labelled Public in the picker. Its ID is still `public`, so bots, links and API calls need no change;
+  only its `name` in `GET /api/ladders` and MCP is different.
+- **Watch Live** now follows the leaderboard's filter. Choose **My bots**, type in the search box, or
+  both, then open Watch Live from Recent matches to watch only those matches. The page's address keeps
+  the filter, so you can bookmark it for a screen.
+
+## 0.103.0 — 2026-12-25
+
+This release was rolled back shortly after deploying; its changes shipped in 0.103.1.
+
 ## 0.102.0 — 2026-12-25
 
 Release 0.102.0 · engine 0.25.0 · rules 0.22.1 · protocol 0.9

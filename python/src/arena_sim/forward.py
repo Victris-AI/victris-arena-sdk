@@ -83,7 +83,8 @@ class ForwardModel:
 
     def start(self, hello: Mapping[str, Any], map: Mapping[str, Any] | None = None) -> dict:
         """The match's state on its first tick, exactly as the ladder starts it, from the `hello`
-        (which names the map and carries the seed). `map` is needed only for a map this release doesn't ship."""
+        (which names the map and carries the seed). Duel only: a Roundup `hello` doesn't carry the match's
+        seed, so build its start with `from_observation`. `map` is needed only for a map this release doesn't ship."""
         return self._call("ArenaSim.forward.start", hello, map)
 
     def from_observation(

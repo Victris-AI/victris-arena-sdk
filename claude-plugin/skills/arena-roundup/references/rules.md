@@ -39,7 +39,8 @@ From https://victrisarena.com/docs/roundup#the-meadow
   are scattered differently every match, but always in mirrored pairs around one in the middle, so
   both bots start with the same chances. None starts close enough to a bot to be running already.
 - **Idle:** with no bot within its flee radius, a bunny sits still and hops one tile at random every
-  20 ticks.
+  20 ticks. Nothing your bot is sent tells it where: `hello.seed_public`
+  is a random number unrelated to the match's seed, which is shown once the match is over.
 - **Running:** when a bot comes within its flee radius, a bunny starts running within
   2 ticks, then hops every 2 ticks to the
   tile farthest from the nearest bot. Once it hops with no bot near, it's idle again.
