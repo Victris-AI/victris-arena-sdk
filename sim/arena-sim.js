@@ -1055,7 +1055,9 @@ var ArenaSim = (function(exports) {
 		}
 		return true;
 	}
+	/** Whether `viewer` sees `pos`. Roundup has no fog of war: its bushes block the way, not the view. */
 	function canSee(state, viewer, pos) {
+		if (state.roundup) return true;
 		return chebyshev(viewer.pos, pos) <= state.rules.stats.sight_radius && hasLineOfSight(state, viewer.pos, pos);
 	}
 	/** Exact blast footprint: square radius, with solid walls shielding tiles behind them. */
@@ -2114,7 +2116,7 @@ var ArenaSim = (function(exports) {
 		state.tick += 1;
 	}
 	// packages/engine/src/replay.ts
-	var ENGINE_VERSION = "0.25.0";
+	var ENGINE_VERSION = "0.26.0";
 	function makeHeader(rules, map, seed, bots) {
 		return {
 			type: "header",
@@ -2157,7 +2159,7 @@ var ArenaSim = (function(exports) {
 	}
 	function checkCompatible(header) {
 		if (header.replay_format !== void 0 && header.replay_format !== 1) throw new Error(`replay: unsupported format ${header.replay_format}`);
-		if (header.engine !== "0.25.0") throw new Error(`replay: recorded with engine ${header.engine}, this is ${ENGINE_VERSION}`);
+		if (header.engine !== "0.26.0") throw new Error(`replay: recorded with engine ${header.engine}, this is ${ENGINE_VERSION}`);
 		const rules = loadRules(header.rules);
 		if (rulesHash(rules) !== header.rules_hash) throw new Error("replay: rules hash mismatch");
 		return {
@@ -10616,7 +10618,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 	* that doesn't match). The downloadable simulator and the Python package carry it, so a player
 	* can tell whether their copy is the one the ladder runs (GET /api versions.release).
 	*/
-	var RELEASE = "0.103.1";
+	var RELEASE = "0.104.0";
 	// packages/sim/src/match.ts
 	/**
 	* Whether bots must not learn the match seed: Roundup draws every idle bunny's hop from it, so a
@@ -12127,7 +12129,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
 	}
 	function helloRules(hello) {
 		const engine = hello.engine_version;
-		if (engine !== void 0 && engine !== "0.25.0") throw new Error(`forward: this match runs engine ${engine}, but this simulator has engine ${ENGINE_VERSION}; its steps would not be the ladder's. Install the ladder's simulator (GET /api → simulator)`);
+		if (engine !== void 0 && engine !== "0.26.0") throw new Error(`forward: this match runs engine ${engine}, but this simulator has engine ${ENGINE_VERSION}; its steps would not be the ladder's. Install the ladder's simulator (GET /api → simulator)`);
 		return loadRules(hello.rules);
 	}
 	/**

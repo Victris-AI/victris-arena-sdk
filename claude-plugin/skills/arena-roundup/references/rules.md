@@ -21,6 +21,7 @@
   them. They are in the same places every match, and mirrored, so neither bot has the better side.
 - A bush is a wall: `#` in `hello.map`. No bot or bunny can enter it, and no dash goes through it. As
   in Duel, nothing moves diagonally past the corner of one either.
+- Bushes don't block your view: the other bot is always in `enemies`, even behind one.
 - That gives bunnies fewer ways out. One pressed into a thicket's corner is as stuck as one against
   the hedge.
 - `moves` and `dashes` already leave out what the bushes block. If your bot plans further ahead than

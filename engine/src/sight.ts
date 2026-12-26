@@ -43,11 +43,13 @@ function traceSight(
   return true;
 }
 
+/** Whether `viewer` sees `pos`. Roundup has no fog of war: its bushes block the way, not the view. */
 export function canSee(
   state: MatchState,
   viewer: Fighter,
   pos: readonly [number, number],
 ): boolean {
+  if (state.roundup) return true;
   return (
     chebyshev(viewer.pos, pos) <= state.rules.stats.sight_radius &&
     hasLineOfSight(state, viewer.pos, pos)

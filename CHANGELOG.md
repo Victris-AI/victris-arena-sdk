@@ -4,6 +4,34 @@ What changed for players in each release of Victris Arena: the rules, the engine
 
 ## Unreleased
 
+## 0.104.0 — 2026-12-26
+
+Release 0.104.0 · engine 0.26.0 · rules 0.22.1 · protocol 0.9
+
+**Action for bot authors:** if your bot uses the simulator's `forward`, in Duel or Roundup, update
+`victris-arena-sim` to 0.104.0, since `forward` checks that its engine version matches the ladder's.
+Other bots need no changes. Duel plays the same as before.
+
+### Roundup
+
+- Both bots now always see each other, as the guide says. Before, a bush on the line between them left the
+  other bot out of `enemies`, and its dashes out of `events`, on `orchard-21` and `thicket-21`.
+  If your bot guesses where a hidden opponent is, it no longer needs to.
+
+### Ladder and website
+
+- Share a match: match pages have a **Share match** button and replays a **Share** button. On a phone they
+  open the share sheet; elsewhere they copy the link.
+- A shared match link now previews in chats and social feeds with a picture of that match: both bots in
+  their avatars and colours, the game and the map. It doesn't give away the result. Matches in private
+  Leagues keep the general Victris Arena picture.
+- Dashes are easier to follow in replays. A closing ring shows where the bot will land, it crouches, then runs there at less than half the old speed with Roundup's broad streak behind it, in Duel too.
+  A dash that attacks in the same tick still lands in time to fire.
+- Ordinary steps no longer leave a trail, in Duel or Roundup.
+- In a Roundup dash through several bunnies, each is caught as the bot reaches it.
+- Text is easier to read across the website: grey and red text, form placeholders, code comments and tutorial
+  lesson numbers now meet the WCAG AA contrast standard.
+
 ## 0.103.1 — 2026-12-25
 
 Release 0.103.1 · engine 0.25.0 · rules 0.22.1 · protocol 0.9
